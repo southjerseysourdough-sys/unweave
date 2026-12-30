@@ -3,3 +3,4 @@
 *.ico binary
 *.icns binary
 *.gif binary
+*.onnx binary

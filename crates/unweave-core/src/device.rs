@@ -106,6 +106,15 @@ fn environment() -> std::result::Result<&'static Environment, ort::Error> {
     Ok(ENVIRONMENT.get_or_init(|| new))
 }
 
+/// Opens a small model that's part of the program, on the processor.
+pub(crate) fn open_small(model: &[u8]) -> Result<Session> {
+    let open = || -> std::result::Result<Session, ort::Error> {
+        let builder = Session::builder(environment()?)?;
+        builder.with_execution_providers([cpu()]).map_err(ort::Error::<()>::from)?.commit_from_memory(model)
+    };
+    open().map_err(Error::from_engine)
+}
+
 fn open_on(model: &Path, device: Device, cache: Option<&Path>) -> std::result::Result<Session, ort::Error> {
     #[cfg(feature = "fault-injection")]
     if device.is_gpu() && std::env::var("UNWEAVE_FAIL_GPU").is_ok_and(|when| when == "load") {

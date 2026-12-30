@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import WaveSurfer from "wavesurfer.js";
 import RegionsPlugin, { type Region } from "wavesurfer.js/plugins/regions";
 import { t } from "@/lib/i18n";
-import { onPosition, setLoop, usePlayer } from "@/lib/player";
+import { onBeats, onPosition, setLoop, usePlayer } from "@/lib/player";
 import { goTo, isRunning, type Song } from "@/lib/songs";
 import { useTimeline } from "@/lib/timeline";
 import { isZoomed } from "@/lib/view";
@@ -40,11 +40,20 @@ export function Overview({ song }: { song: Song }) {
     shown.current = { regions, region: null };
     surfer.on("click", (x) => goTo(x * duration));
     regions.enableDragSelection({ color: REGION });
+    // Alt leaves the edges where they're dropped.
+    let free = false;
+    const watch = (event: PointerEvent) => {
+      free = event.altKey;
+    };
+    window.addEventListener("pointerup", watch, true);
     const changed = (region: Region) => {
       const { loop: now } = usePlayer.getState();
       if (now && Math.abs(now.start - region.start) < 0.001 && Math.abs(now.end - region.end) < 0.001) return;
       if (region.end - region.start < 0.1) return region.remove();
-      setLoop({ start: region.start, end: region.end, on: true });
+      const loop = onBeats({ start: region.start, end: region.end, on: true }, free);
+      // Where the beats put it can be where it was, and then nothing else would move it back.
+      region.setOptions({ start: loop.start, end: loop.end });
+      setLoop(loop);
     };
     regions.on("region-created", (region) => {
       const known = shown.current;
@@ -56,6 +65,7 @@ export function Overview({ song }: { song: Song }) {
     regions.on("region-updated", changed);
     return () => {
       shown.current = null;
+      window.removeEventListener("pointerup", watch, true);
       surfer.destroy();
     };
   }, [waves, duration]);

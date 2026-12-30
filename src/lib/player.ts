@@ -2,9 +2,10 @@
 //
 // The Rust player is the only clock. Its position is asked for eight times a second, and the
 // playhead glides between answers. That part comes from Prisjam's useTransport.ts (MIT OR
-// Apache-2.0), commit 997636c, as a store here instead of a hook, without speed or count-in.
+// Apache-2.0), commit 997636c, as a store here instead of a hook, without count-in.
 import { create } from "zustand";
-import { backend, type Mix, type Status, toFailure } from "./backend.ts";
+import { backend, type Mix, type Status, toFailure, type Varispeed } from "./backend.ts";
+import { bars, FASTEST, PLAIN, SLOWEST, snap, snapRange } from "./music.ts";
 import { useSettings } from "./settings.ts";
 import { LANES, type Lane, type Layout, type Source, SOURCES, type StemId } from "./stems.ts";
 
@@ -20,6 +21,9 @@ type State = {
   original: boolean;
   controls: Partial<Record<StemId, Control>>;
   loop: Loop | null;
+  how: Varispeed;
+  /** Where the song's beats are, for loops to start and end on. */
+  beats: number[];
   /** The loop is only there to hold Quick Listen until the rest is ready. */
   holding: boolean;
   /** There's nothing to play through. */
@@ -33,11 +37,24 @@ export const usePlayer = create<State>()(() => ({
   original: false,
   controls: {},
   loop: null,
+  how: PLAIN,
+  beats: [],
   holding: false,
   silent: null,
 }));
 const get = usePlayer.getState;
 const set = usePlayer.setState;
+
+/** How each song was left, for when it's picked again. */
+type Memory = Pick<State, "original" | "controls" | "loop" | "how" | "beats"> & { at: number };
+const memories = new Map<string, Memory>();
+
+function remember() {
+  const { song, original, controls, loop, how, beats, holding } = get();
+  if (song) memories.set(song, { original, controls, loop: holding ? null : loop, how, beats, at: now() });
+}
+
+export const forget = (song: string) => void memories.delete(song);
 
 /* The clock */
 
@@ -61,9 +78,9 @@ export function onPosition(listener: Listener) {
 
 /** Where the playhead is at this instant. */
 export function now(): number {
-  const { playing, duration, loop } = get();
+  const { playing, duration, loop, how } = get();
   if (!playing) return base.position;
-  const guess = Math.min(duration, base.position + (performance.now() - base.at) / 1000);
+  const guess = Math.min(duration, base.position + ((performance.now() - base.at) / 1000) * how.speed);
   return loop?.on && base.position <= loop.end ? Math.min(guess, loop.end) : guess;
 }
 
@@ -117,14 +134,18 @@ function setPlaying(playing: boolean) {
 
 let opening = 0;
 
-/** Loads a song that has been read. Stems join in as they're found. */
-export async function open(song: string, duration: number, at = 0) {
+/** Loads a song that has been read. Stems join in as they're found. A song that was open before
+ * comes back the way it was left. */
+export async function open(song: string, duration: number, from = 0) {
   const turn = ++opening;
   asked++;
-  setPlaying(false);
-  hold(at);
   const same = get().song === song;
-  set(same ? { duration } : { song, duration, original: false, controls: {}, loop: null, holding: false });
+  if (!same) remember();
+  setPlaying(false);
+  const { at, ...left } = (!same && memories.get(song)) || { at: from };
+  hold(at);
+  const fresh = { original: false, controls: {}, loop: null, how: PLAIN, beats: [], holding: false };
+  set(same ? { duration } : { ...fresh, song, duration, ...left });
   emit(at);
   sendMix();
   try {
@@ -132,7 +153,8 @@ export async function open(song: string, duration: number, at = 0) {
     if (turn !== opening) return;
     set({ silent: null });
     sendMix();
-    const { loop } = get();
+    const { loop, how } = get();
+    await backend.deckVarispeed(how);
     await backend.deckLoop(loop?.on ? [loop.start, loop.end] : null);
     await backend.deckSeek(now());
   } catch (err) {
@@ -142,15 +164,24 @@ export async function open(song: string, duration: number, at = 0) {
 }
 
 export function close() {
+  remember();
   opening++;
   asked++;
   setPlaying(false);
-  set({ song: null, duration: 0, loop: null, holding: false });
+  set({ song: null, duration: 0, loop: null, how: PLAIN, beats: [], holding: false });
   hold(0);
+  // The song it had is still loaded, and may still be playing.
+  void backend.deckPause();
 }
 
 export async function play() {
-  if (!get().song || get().silent) return;
+  const { song, silent, duration } = get();
+  if (!song) return;
+  if (silent) {
+    // There may be something to play through by now.
+    await open(song, duration, now());
+    if (get().silent || get().song !== song) return;
+  }
   asked++;
   if (now() >= get().duration - 0.01) hold(0);
   await backend.deckPlay();
@@ -176,6 +207,26 @@ export async function seek(seconds: number) {
 
 export const skip = (seconds: number) => seek(now() + seconds);
 
+/** Slower, faster, higher or lower. It's only how the song is played: stems stay as they are. */
+export function vary(change: Partial<Varispeed>) {
+  const how = { ...get().how, ...change };
+  how.speed = Math.min(FASTEST, Math.max(SLOWEST, Math.round(how.speed * 100) / 100));
+  how.semitones = Math.min(12, Math.max(-12, Math.round(how.semitones)));
+  asked++; // An answer from before would be ahead or behind.
+  hold(now());
+  set({ how });
+  void backend.deckVarispeed(how);
+}
+export const faster = (by: number) => vary({ speed: get().how.speed + by });
+export const higher = (by: number) => vary({ semitones: get().how.semitones + by });
+
+/** Tells the player where a song's beats are, once they're known. */
+export function setBeats(song: string, beats: number[]) {
+  if (get().song === song) set({ beats });
+  const memory = memories.get(song);
+  if (memory) memory.beats = beats;
+}
+
 /** `final` is false while an edge is being dragged, so the player needn't follow each step. */
 export function setLoop(loop: Loop | null, final = true, holding = false) {
   set({ loop, holding });
@@ -183,17 +234,19 @@ export function setLoop(loop: Loop | null, final = true, holding = false) {
 }
 
 export function toggleLoop() {
-  const { loop, duration } = get();
+  const { loop, duration, beats } = get();
   if (loop) return setLoop({ ...loop, on: !loop.on });
   if (duration <= 0) return;
+  const music = bars(beats, now());
+  if (music) return setLoop({ ...music, on: true });
   // Eight seconds from here is a fair guess until someone drags the edges.
   const start = Math.min(now(), Math.max(0, duration - 8));
   setLoop({ start, end: Math.min(duration, start + 8), on: true });
 }
 
 export function markLoop(edge: "start" | "end") {
-  const { loop, duration } = get();
-  const at = now();
+  const { loop, duration, beats } = get();
+  const at = snap(beats, now());
   const range = { start: loop?.start ?? 0, end: loop?.end ?? duration, [edge]: at };
   if (range.end - range.start < 0.1) {
     if (edge === "start") range.end = duration;
@@ -201,6 +254,9 @@ export function markLoop(edge: "start" | "end") {
   }
   setLoop({ ...range, on: true });
 }
+
+/** A loop drawn by hand, moved onto the beats unless `free`. */
+export const onBeats = (loop: Loop, free = false) => (free ? loop : snapRange(get().beats, loop));
 
 /* The mix */
 
@@ -237,6 +293,12 @@ useSettings.subscribe((after, before) => {
 export function control(id: StemId, change: Partial<Control>) {
   set((s) => ({ controls: { ...s.controls, [id]: { ...(s.controls[id] ?? FLAT), ...change } } }));
   sendMix();
+}
+
+/** The mix as a file is made from it: what's heard, but not the volume it's played at. */
+export function levels(layout: Layout): [Source, number][] {
+  const { stems } = mixOf(layout, { controls: get().controls, original: false }, 100);
+  return SOURCES.map((source) => [source, stems[source].audible ? stems[source].gain : 0]);
 }
 
 export function resetMix() {

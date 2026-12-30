@@ -68,6 +68,8 @@ const featured = [
   ["Unweave, under either license: Apache 2.0", "Apache-2.0", "LICENSE-APACHE"],
   ["Prisjam (audio, separation and playback engine)", "MIT OR Apache-2.0", "licenses/prisjam.txt"],
   ["Demucs (the model and its method)", "MIT", "licenses/demucs.txt"],
+  ["Basic Pitch (finds notes for MIDI)", "Apache-2.0", "licenses/basic-pitch.txt"],
+  ["Signalsmith Stretch (speed and key)", "MIT", "licenses/signalsmith-stretch.txt"],
   ["ONNX Runtime", "MIT", "licenses/onnxruntime.txt"],
   ["DirectML (Windows only)", "Microsoft license", "licenses/directml.txt"],
   ["React Bits (Threads, StatusMark)", "MIT + Commons Clause", "licenses/react-bits.txt"],

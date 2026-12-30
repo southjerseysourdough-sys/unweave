@@ -10,7 +10,7 @@ use tempfile::TempDir;
 
 use crate::error::{Error, Result};
 
-pub const AUDIO_EXTENSIONS: [&str; 6] = ["mp3", "wav", "flac", "m4a", "ogg", "aac"];
+pub const AUDIO_EXTENSIONS: [&str; 8] = ["mp3", "wav", "wave", "flac", "m4a", "aac", "ogg", "oga"];
 
 /// Whether the name ends in one of the supported extensions.
 pub fn is_song_path(path: &Path) -> bool {
@@ -64,6 +64,31 @@ pub fn safe_name(name: &str) -> String {
     } else {
         trimmed.into()
     }
+}
+
+/// The song's name with `suffix`, short enough for the files made from it to be opened.
+///
+/// Windows programs, DAWs among them, often can't open a path past 259 characters, though
+/// Unweave itself can make one. With `folder`, the name is used twice: for the folder and
+/// for each file in it.
+pub(super) fn fit(name: &str, suffix: &str, destination: &Path, folder: bool) -> String {
+    const LONGEST: usize = 259;
+    // Room for the longest stem's name and extension, and for a number if the name is taken.
+    const REST: usize = " - Instrumental.flac".len() + " (99)".len();
+    let units = |text: &str| text.encode_utf16().count();
+    let copies = if folder { 2 } else { 1 };
+    let used = units(&destination.to_string_lossy()) + REST + copies * (1 + units(suffix));
+    let room = if cfg!(windows) { (LONGEST.saturating_sub(used) / copies).max(12) } else { 180 };
+    let mut left = room;
+    let short: String = name
+        .chars()
+        .take_while(|c| {
+            let fits = c.len_utf16() <= left;
+            left = left.saturating_sub(c.len_utf16());
+            fits
+        })
+        .collect();
+    format!("{}{suffix}", safe_name(&short))
 }
 
 fn numbered(name: &str, number: u32) -> String {
@@ -138,6 +163,20 @@ mod tests {
         assert_eq!(safe_name("COM1.take"), "COM1.take_");
         assert_eq!(safe_name("Concert"), "Concert");
         assert!(safe_name(&"🎸".repeat(200)).len() <= 180);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn long_names_are_cut_so_that_other_programs_can_open_the_files() {
+        let long = "A very long song title 🎸 ".repeat(8);
+        for folder in ["C:\\Music", &format!("C:\\{}", "deep\\".repeat(20))] {
+            let name = fit(&long, " (loop 1.02-1.18)", Path::new(folder), true);
+            let path = format!("{folder}\\{name} (99)\\{name} - Instrumental.flac");
+            assert!(path.encode_utf16().count() <= 259, "{path}");
+            assert!(name.starts_with("A very long") && name.ends_with(" (loop 1.02-1.18)"));
+        }
+        assert_eq!(fit("Short", "", Path::new("C:\\Music"), true), "Short");
+        assert!(fit(&long, "", Path::new(&"x".repeat(300)), true).starts_with("A very long"));
     }
 
     #[test]

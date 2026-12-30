@@ -7,6 +7,7 @@ import {
   type Exported,
   type Failure,
   type ModelStatus,
+  type Music,
   type News,
   type Running,
   toFailure,
@@ -15,6 +16,7 @@ import { formatSize } from "./display.ts";
 import { failureText, t } from "./i18n.ts";
 import * as player from "./player.ts";
 import { exportOptions, saveFolder, useSettings } from "./settings.ts";
+import { LANES, type StemId } from "./stems.ts";
 import { merge, newWaves, type Waves } from "./waves.ts";
 
 export type Phase = "waiting" | "reading" | "starting" | "working" | "done" | "failed" | "cancelled";
@@ -33,6 +35,8 @@ export type Song = {
   until: number;
   /** The stretch Quick Listen covers. */
   quick: { start: number; end: number; ready: boolean } | null;
+  /** Its tempo and key, once it's done. */
+  music: Music | null;
   waves: Waves | null;
   /** Goes up whenever `waves` changes, because that's changed in place. */
   drawn: number;
@@ -50,6 +54,8 @@ type State = {
   model: ModelStatus | null;
   download: { have: number; failure: Failure | null; state: "idle" | "loading" | "importing" };
   running: Running | null;
+  /** Stems left out when saving. Only until the app closes, so none go missing by surprise. */
+  skipped: StemId[];
   /** A song that would clip, waiting for someone to choose. */
   clipping: { id: string; options: ExportOptions; clip: NonNullable<Failure["clip"]> } | null;
 };
@@ -60,6 +66,7 @@ export const useSongs = create<State>()(() => ({
   model: null,
   download: { have: 0, failure: null, state: "idle" },
   running: null,
+  skipped: [],
   clipping: null,
 }));
 
@@ -119,6 +126,7 @@ export async function importModel() {
 export async function removeModel() {
   try {
     await backend.removeModel();
+    warmed = false;
     set({ running: null });
     toast.success(t("settings.modelRemoved"));
   } catch (err) {
@@ -159,6 +167,7 @@ export async function addPaths(paths: string[]) {
       progress: 0,
       until: 0,
       quick: null,
+      music: null,
       waves: null,
       drawn: 0,
       failure: null,
@@ -183,7 +192,10 @@ export function warm() {
   warmed = true;
   backend.warmUp().then(
     (running) => set({ running }),
-    (err) => console.warn("could not warm up", err),
+    (err) => {
+      warmed = false;
+      console.warn("could not warm up", err);
+    },
   );
 }
 
@@ -208,6 +220,7 @@ async function work(id: string) {
     progress: 0,
     until: 0,
     quick: null,
+    music: null,
     waves: null,
     drawn: 0,
     failure: null,
@@ -260,7 +273,21 @@ function hear(id: string, at: number, news: News) {
         if (song.waves) merge(song.waves, news.waves, true);
         return { phase: "working", progress: news.fraction, until: news.until, drawn: song.drawn + 1 };
       });
+      break;
+    case "music":
+      setMusic(id, news);
   }
+}
+
+function setMusic(id: string, { bpm, steady, beats, key }: Music) {
+  update(id, { music: { bpm, steady, beats, key } });
+  player.setBeats(id, beats);
+}
+
+/** Counts the beats twice or half as fast, for when Unweave counted differently than you do. */
+export async function retime(id: string, faster: boolean) {
+  const music = await backend.retime(id, faster);
+  if (music) setMusic(id, music);
 }
 
 function playQuick(id: string, start: number, end: number) {
@@ -300,6 +327,38 @@ export function retry(ids: string[]) {
 
 type SaveChoice = Partial<ExportOptions> & { auto?: boolean };
 
+/** The stems ticked for saving, in order. */
+export const chosen = (skipped = get().skipped) =>
+  LANES[useSettings.getState().layout].map((lane) => lane.id).filter((id) => !skipped.includes(id));
+
+export const choose = (id: StemId, on: boolean) =>
+  set((s) => ({ skipped: on ? s.skipped.filter((other) => other !== id) : [...s.skipped, id] }));
+
+/** What's ticked, as the engine wants it: nothing when that's everything. */
+export const ticked = () => {
+  const ids = chosen();
+  return ids.length === LANES[useSettings.getState().layout].length ? [] : ids;
+};
+
+/** Nothing ticked isn't the same as everything. */
+export function saveStems(id: string) {
+  if (chosen().length > 0) void save(id, { only: ticked() });
+  else toast.info(t("save.none"));
+}
+
+/** Only the part that loops. */
+export function saveLoop(id: string) {
+  const { loop } = player.usePlayer.getState();
+  if (loop) void save(id, { only: ticked(), range: [loop.start, loop.end] });
+}
+
+/** What's heard now, as one song. While a loop is on, that's only the loop. */
+export function saveMix(id: string) {
+  const { how, loop } = player.usePlayer.getState();
+  const mix = { levels: player.levels(useSettings.getState().layout), how };
+  void save(id, { mix, range: loop?.on ? [loop.start, loop.end] : null });
+}
+
 export async function save(id: string, { auto = false, ...change }: SaveChoice = {}): Promise<Exported | null> {
   const song = find(id);
   if (song?.phase !== "done") {
@@ -310,13 +369,8 @@ export async function save(id: string, { auto = false, ...change }: SaveChoice =
   update(id, { saving: true });
   try {
     const saved = await exportIt(song, options);
-    if (options.layout !== "karaoke") update(id, { saved });
-    if (!auto) {
-      const [first] = saved.files;
-      toast.success(t("save.done", { count: saved.files.length }), {
-        action: { label: t("save.open"), onClick: () => void show(first?.path ?? saved.folder) },
-      });
-    }
+    if (options.layout !== "karaoke" && !options.mix && !options.range) update(id, { saved });
+    if (!auto) toast.success(savedText(saved, options), { action: { label: t("save.open"), onClick: () => void show(firstOf(saved)) } });
     return saved;
   } catch (err) {
     const failure = toFailure(err);
@@ -339,12 +393,29 @@ export async function save(id: string, { auto = false, ...change }: SaveChoice =
   }
 }
 
+function savedText({ zip, files, midi }: Exported, { mix }: ExportOptions) {
+  if (mix) return t("save.mixDone");
+  if (zip) return t("save.zipDone");
+  return files.length > 0 ? t("save.done", { count: files.length }) : t("save.midiDone", { count: midi.length });
+}
+
+/** Something to point at in the folder. */
+export const firstOf = ({ zip, files, midi, folder }: Exported) => zip ?? (files[0] ?? midi[0])?.path ?? folder;
+
 /** The same files again if nothing changed, so that dragging and saving don't make copies. */
 const exportIt = (song: Song, options: ExportOptions) =>
   backend.exportSong(song.id, song.path, saveFolder(), options, true, () => {});
 
-/** Files to drag. They're made first if these settings haven't been saved yet. */
-export const filesToDrag = (id: string) => save(id, { auto: true });
+/** Files to drag, of one stem or of those that are ticked. They're made first if these settings
+ * haven't been saved yet. A DAW can't open a zip, so it's never that. */
+export async function filesToDrag(id: string, stem: StemId | null): Promise<string[] | null> {
+  // The whole set is usually there already, from when the song was done.
+  const only = ticked();
+  const wanted = stem ? (id: string) => id === stem : (id: string) => only.length === 0 || only.includes(id as StemId);
+  const saved = await save(id, { auto: true, zip: false });
+  if (!saved) return null;
+  return (saved.files.length > 0 ? saved.files : saved.midi).filter((file) => wanted(file.id)).map((file) => file.path);
+}
 
 export async function show(path: string) {
   try {
@@ -361,8 +432,11 @@ export function select(id: string) {
   if (selected === id) return;
   set({ selected: id });
   const song = find(id);
-  if (song?.waves && song.duration) void player.open(id, song.duration, opening(song.duration));
-  else player.close();
+  if (song?.waves && song.duration) {
+    void player.open(id, song.duration, opening(song.duration));
+    // It may have finished while another song was open.
+    if (song.music) player.setBeats(id, song.music.beats);
+  } else player.close();
 }
 
 export function removeSongs(ids: string[]) {
@@ -376,6 +450,7 @@ export function removeSongs(ids: string[]) {
     set({ selected: null });
     if (after) select(after.id);
   }
+  for (const id of ids) player.forget(id);
   for (const id of ids) void backend.forgetSong(id).catch(() => {});
 }
 

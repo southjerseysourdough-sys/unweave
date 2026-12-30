@@ -2,7 +2,7 @@
 //
 // Add ?state= to the address to go straight to one: empty, model, downloading, reading, quick,
 // working, done, failed or cancelled. There's no sound, but the playhead moves.
-import type { Backend, DropEvent, ExportOptions, News, Status, Stretch } from "./backend.ts";
+import type { Backend, DropEvent, ExportOptions, Music, News, Status, Stretch } from "./backend.ts";
 import { LANES, SOURCES } from "./stems.ts";
 
 const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
@@ -53,11 +53,18 @@ let installed = !["model", "downloading"].includes(mockState);
 let have = mockState === "downloading" ? SIZE * 0.4 : 0;
 const cancelled = new Set<string>();
 const jumps = new Map<string, number>();
-const deck = { position: 0, at: 0, playing: false, loop: null as [number, number] | null };
+let tempo = 104;
+const music = (): Music => ({
+  bpm: tempo,
+  steady: true,
+  beats: Array.from({ length: Math.floor((DURATION * tempo) / 60) }, (_, i) => (i * 60) / tempo),
+  key: { tonic: 9, minor: true },
+});
+const deck = { position: 0, at: 0, speed: 1, playing: false, loop: null as [number, number] | null };
 
 function status(): Status {
   if (deck.playing) {
-    deck.position += (performance.now() - deck.at) / 1000;
+    deck.position += ((performance.now() - deck.at) / 1000) * deck.speed;
     if (deck.loop && deck.position >= deck.loop[1]) {
       deck.position = deck.loop[0] + ((deck.position - deck.loop[0]) % (deck.loop[1] - deck.loop[0]));
     }
@@ -110,6 +117,7 @@ async function separate(id: string, at: number, tell: (news: News) => void) {
     const [from, until] = [(i / steps) * DURATION, ((i + 1) / steps) * DURATION];
     tell({ kind: "settled", until, fraction: (i + 1) / steps, waves: stretch(from, until) });
   }
+  tell({ kind: "music", ...music() });
 }
 
 const saved: ExportOptions[] = [];
@@ -164,6 +172,10 @@ export const mock: Backend = {
   setDevice: async () => {},
   separateSong: (id, _path, at, onNews) => separate(id, at, onNews),
   quickAt: async (id, seconds) => void jumps.set(id, seconds),
+  retime: async (_id, faster) => {
+    tempo *= faster ? 2 : 0.5;
+    return music();
+  },
   cancel: async (id) => void cancelled.add(id),
   forgetSong: async (id) => void cancelled.add(id),
   exportSong: async (_id, path, destination, options, reuse) => {
@@ -173,12 +185,22 @@ export const mock: Backend = {
     if (!(reuse && saved.some((o) => JSON.stringify(o) === JSON.stringify(options)))) await wait(500);
     saved.push(options);
     const name = (path.split("/").at(-1) ?? "").replace(/\.\w+$/, "");
-    const ids = options.layout === "karaoke" ? ["karaoke"] : LANES[options.layout].map((lane) => lane.id);
-    const files = ids.map((id) => ({ id, name: id, path: `${destination}/${name}/${id}.wav`, peak: 0.8 }));
-    return { folder: `${destination}/${name}`, files, sampleRate: 44_100, frames: DURATION * 44_100, format: options.format };
+    const all = options.layout === "karaoke" ? ["karaoke"] : LANES[options.layout].map((lane) => lane.id);
+    const ids = options.mix ? ["mix"] : all.filter((id) => options.only.length === 0 || options.only.some((one) => one === id));
+    const zip = options.zip && !options.mix ? `${destination}/${name}.zip` : null;
+    const at = (id: string, ending: string) => ({ id, name: id, path: zip ?? `${destination}/${name}/${id}.${ending}` });
+    return {
+      folder: `${destination}/${name}`,
+      files: options.midi === "only" ? [] : ids.map((id) => ({ ...at(id, "wav"), peak: 0.8 })),
+      midi: options.midi === "no" ? [] : ids.map((id) => ({ ...at(id, "mid"), notes: 120 })),
+      zip,
+      sampleRate: 44_100,
+      frames: DURATION * 44_100,
+      format: options.format,
+    };
   },
   showInFolder: async () => {},
-  deckLoad: async () => void Object.assign(deck, { position: 0, playing: false, loop: null }),
+  deckLoad: async () => void Object.assign(deck, { position: 0, speed: 1, playing: false, loop: null }),
   deckPlay: async () => {
     status();
     if (deck.position >= DURATION) deck.position = 0;
@@ -195,6 +217,10 @@ export const mock: Backend = {
   deckLoop: async (range) => {
     status();
     deck.loop = range;
+  },
+  deckVarispeed: async (how) => {
+    status();
+    deck.speed = how.speed;
   },
   deckMix: async () => {},
   deckStatus: async () => status(),

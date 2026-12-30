@@ -11,9 +11,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { backend } from "@/lib/backend";
 import { useLanguage } from "@/lib/i18n";
+import { PLAIN } from "@/lib/music";
 import * as player from "@/lib/player";
 import { useSettings } from "@/lib/settings";
-import { addPaths, findModel, save, useSongs, warm } from "@/lib/songs";
+import { addPaths, findModel, saveMix, saveStems, useSongs, warm } from "@/lib/songs";
 import { LANES } from "@/lib/stems";
 import { fitAll, zoom } from "@/lib/timeline";
 
@@ -44,8 +45,8 @@ function useShortcuts(onPanel: (panel: Panel) => void) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      // Dialogs, menus and open lists handle their own keys.
-      if (event.defaultPrevented || target.closest("[role=dialog],[role=menu],[role=listbox]")) return;
+      // Dialogs, menus and open lists handle their own keys. Panels for playing along don't.
+      if (event.defaultPrevented || target.closest("[role=dialog]:not([data-keys]),[role=menu],[role=listbox]")) return;
       const key = event.key.toLowerCase();
       const run = (action: () => void) => {
         event.preventDefault();
@@ -54,7 +55,7 @@ function useShortcuts(onPanel: (panel: Panel) => void) {
       if (event.ctrlKey || event.metaKey) {
         const { selected } = useSongs.getState();
         if (key === "o") run(() => void (event.shiftKey ? pickSongFolder() : pickSongs()));
-        else if (key === "s" && selected) run(() => void save(selected));
+        else if (key === "s" && selected) run(() => (event.shiftKey ? saveMix(selected) : saveStems(selected)));
         else if (key === ",") run(() => onPanel("settings"));
         return;
       }
@@ -81,6 +82,10 @@ function useShortcuts(onPanel: (panel: Panel) => void) {
       else if (key === "l") run(player.toggleLoop);
       else if (key === "i") run(() => player.markLoop("start"));
       else if (key === "o") run(() => player.markLoop("end"));
+      // By sign and by place, because many keyboards have no brackets of their own.
+      else if (key === "[" || event.code === "BracketLeft") event.shiftKey ? player.higher(-1) : player.faster(-0.05);
+      else if (key === "]" || event.code === "BracketRight") event.shiftKey ? player.higher(1) : player.faster(0.05);
+      else if (key === "\\" || event.code === "Backslash") run(() => player.vary(PLAIN));
       else if (key === "+" || key === "=") zoom(1 / 1.6);
       else if (key === "-") zoom(1.6);
       else if (key === "0") run(fitAll);

@@ -4,6 +4,7 @@ Separate a song into stems from the command line.
 
 ```sh
 unweave song.mp3 --stems 6 --out folder
+unweave song.mp3 --only vocals,bass --midi --zip
 ```
 
 It asks before it downloads its model, which is about 115 MB, once. Use `--json` in scripts, and `--help` for everything else.

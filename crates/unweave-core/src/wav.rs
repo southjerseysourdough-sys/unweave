@@ -42,6 +42,7 @@ pub(crate) struct FloatReader {
     file: BufReader<File>,
     path: PathBuf,
     pub frames: usize,
+    #[cfg_attr(not(feature = "playback"), allow(dead_code))]
     pub sample_rate: u32,
     buffer: Vec<u8>,
 }

@@ -1,12 +1,14 @@
 // Choices kept between launches. The shape comes from Unreel.
 import { create } from "zustand";
-import { backend, type DeviceChoice, type ExportOptions, type Format } from "./backend.ts";
+import { backend, type DeviceChoice, type ExportOptions, type Format, type Midi } from "./backend.ts";
 import type { Layout } from "./stems.ts";
 
 export type Settings = {
   layout: Layout;
   format: Format;
   exactSum: boolean;
+  midi: Midi;
+  zip: boolean;
   device: DeviceChoice;
   autoSave: boolean;
   autoPlay: boolean;
@@ -21,6 +23,8 @@ export const DEFAULTS: Settings = {
   layout: "six",
   format: "wav24",
   exactSum: false,
+  midi: "no",
+  zip: false,
   device: "auto",
   autoSave: true,
   autoPlay: true,
@@ -44,6 +48,8 @@ export function clean(from: unknown): Settings {
     layout: pick("layout", oneOf("two", "four", "six")),
     format: pick("format", oneOf("wav16", "wav24", "wav32", "flac")),
     exactSum: pick("exactSum", flag),
+    midi: pick("midi", oneOf("no", "also", "only")),
+    zip: pick("zip", flag),
     device: pick("device", oneOf("auto", "gpu", "cpu")),
     autoSave: pick("autoSave", flag),
     autoPlay: pick("autoPlay", flag),
@@ -86,6 +92,7 @@ export async function loadSettings() {
 export const saveFolder = () => useSettings.getState().folder ?? useSettings.getState().music;
 
 export function exportOptions(change: Partial<ExportOptions> = {}): ExportOptions {
-  const { layout, format, exactSum } = useSettings.getState();
-  return { layout, format, exactSum, gainDb: 0, allowClipping: false, ...change };
+  const { layout, format, exactSum, midi, zip } = useSettings.getState();
+  const plain = { only: [], range: null, mix: null, gainDb: 0, allowClipping: false };
+  return { layout, format, exactSum, midi, zip, ...plain, ...change };
 }

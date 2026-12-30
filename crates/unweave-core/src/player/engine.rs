@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 use super::{SCALE, Track, Tracks};
+use crate::error::Result;
+use crate::stretch::{Stretcher, Varispeed};
 
 const NONE: u64 = u64::MAX;
 
@@ -28,6 +30,9 @@ pub(super) struct Shared {
     pub loop_end: AtomicU64,
     pub original_only: AtomicBool,
     pub volume: AtomicU32,
+    /// As f32 bits, like the volume.
+    pub speed: AtomicU32,
+    pub semitones: AtomicU32,
     pub tracks: Mutex<Option<Arc<Tracks>>>,
     retired: Mutex<Vec<Arc<Tracks>>>,
 }
@@ -44,6 +49,8 @@ impl Default for Shared {
             loop_end: AtomicU64::default(),
             original_only: AtomicBool::default(),
             volume: AtomicU32::new(1f32.to_bits()),
+            speed: AtomicU32::new(1f32.to_bits()),
+            semitones: AtomicU32::new(0f32.to_bits()),
             tracks: Mutex::default(),
             retired: Mutex::new(Vec::with_capacity(RETIRED)),
         }
@@ -58,6 +65,11 @@ impl Shared {
         {
             list.push(old);
         }
+    }
+
+    pub fn varispeed(&self) -> Varispeed {
+        let read = |value: &AtomicU32| f32::from_bits(value.load(Relaxed));
+        Varispeed { speed: f64::from(read(&self.speed)), semitones: read(&self.semitones) }.clamped()
     }
 
     /// Frees replaced songs. Not for the callback.
@@ -99,12 +111,29 @@ pub(super) struct Engine {
     now: Gains,
     from: Gains,
     to: Gains,
+    /// Where it reads.
     at: usize,
+    /// What's coming out now. It's behind `at` while stretching, and otherwise the same.
+    heard: usize,
+    stretch: Stretch,
     was_playing: bool,
     /// The end of a loop still fading out: where it reads, and samples left.
     tail: Option<(usize, usize)>,
     /// The stems from before a change, and samples of fade left.
     swap: Option<(Arc<Tracks>, usize)>,
+}
+
+struct Stretch {
+    stretcher: Stretcher,
+    /// Sound on its way in. It has room from the start, so the callback never asks for memory.
+    input: Vec<f32>,
+    /// It has been given the sound before `at`, so it can go on from there.
+    ready: bool,
+    semitones: f32,
+    /// The part of a frame still owed to the stretcher.
+    owed: f64,
+    /// `at` has gone back to the loop's start, and what's heard hasn't yet.
+    ahead: bool,
 }
 
 fn gains(count: usize) -> Gains {
@@ -114,8 +143,16 @@ fn gains(count: usize) -> Gains {
 }
 
 impl Engine {
-    pub fn new(shared: Arc<Shared>, rate: u32) -> Self {
-        Self {
+    pub fn new(shared: Arc<Shared>, rate: u32) -> Result<Self> {
+        let stretch = Stretch {
+            stretcher: Stretcher::new(rate)?,
+            input: Vec::with_capacity(rate as usize * 4),
+            ready: false,
+            semitones: 0.0,
+            owed: 0.0,
+            ahead: false,
+        };
+        Ok(Self {
             shared,
             rate: f64::from(rate),
             tracks: None,
@@ -123,10 +160,12 @@ impl Engine {
             from: gains(0),
             to: gains(0),
             at: 0,
+            heard: 0,
+            stretch,
             was_playing: false,
             tail: None,
             swap: None,
-        }
+        })
     }
 
     /// Fills `out` with left and right in turn.
@@ -134,27 +173,27 @@ impl Engine {
         self.pick_up_tracks();
         let seek = self.shared.seek_to.swap(NONE, Relaxed);
         if seek != NONE {
-            self.at = seek as usize;
-            self.tail = None;
+            self.go_to(seek as usize);
         }
         let Some(tracks) = self.tracks.clone() else {
             out.fill(0.0);
             return;
         };
-        self.at = self.at.min(tracks.frames);
+        if self.heard > tracks.frames {
+            self.go_to(tracks.frames);
+        }
         let playing = self.shared.playing.load(Relaxed);
         if !playing {
             if self.was_playing {
                 // One more block, faded out, so stopping doesn't click.
-                let at = self.at;
-                self.mix(&tracks, out);
+                let at = self.heard;
+                self.play(&tracks, out);
                 let count = (out.len() / 2) as f32;
                 for (i, frame) in out.chunks_mut(2).enumerate() {
                     let gain = 1.0 - (i + 1) as f32 / count;
                     frame.iter_mut().for_each(|v| *v = soften(*v * gain));
                 }
-                self.at = at;
-                self.tail = None;
+                self.go_to(at);
             } else {
                 out.fill(0.0);
             }
@@ -166,18 +205,97 @@ impl Engine {
                 self.now.original = 0.0;
                 self.now.stems.fill(0.0);
             }
-            self.mix(&tracks, out);
+            self.play(&tracks, out);
             out.iter_mut().for_each(|v| *v = soften(*v));
-            if self.at >= tracks.frames {
-                self.at = tracks.frames;
+            if self.heard >= tracks.frames {
+                self.go_to(tracks.frames);
                 self.shared.playing.store(false, Relaxed);
                 self.was_playing = false;
             }
         }
         // A seek that arrived meanwhile has already set the position.
         if self.shared.seek_to.load(Relaxed) == NONE {
-            self.shared.position.store(self.at as u64, Relaxed);
+            self.shared.position.store(self.heard as u64, Relaxed);
         }
+    }
+
+    fn go_to(&mut self, at: usize) {
+        self.at = at;
+        self.heard = at;
+        self.tail = None;
+        self.stretch.ready = false;
+    }
+
+    /// The next sound, at the speed and pitch asked for.
+    fn play(&mut self, tracks: &Tracks, out: &mut [f32]) {
+        let how = self.shared.varispeed();
+        if how.is_plain() {
+            if self.stretch.ready {
+                self.go_to(self.heard);
+            }
+            self.mix(tracks, out);
+            self.heard = self.at;
+            return;
+        }
+        let starting = !self.stretch.ready;
+        if starting {
+            self.run_up(tracks, how);
+        } else if how.semitones != self.stretch.semitones {
+            self.stretch.stretcher.transpose(how.semitones);
+            self.stretch.semitones = how.semitones;
+        }
+        let wanted = (out.len() / 2) as f64 * how.speed + self.stretch.owed;
+        let frames = wanted as usize;
+        self.stretch.owed = wanted - frames as f64;
+
+        let before = self.at;
+        let mut input = std::mem::take(&mut self.stretch.input);
+        input.clear();
+        input.resize(frames * 2, 0.0);
+        self.mix(tracks, &mut input);
+        self.stretch.stretcher.process(&input, out);
+        self.stretch.input = input;
+        if starting {
+            // It starts in the middle of the sound, which would click.
+            let step = 1.0 / (out.len() / 2).max(1) as f32;
+            for (i, frame) in out.chunks_mut(2).enumerate() {
+                frame.iter_mut().for_each(|v| *v *= (i + 1) as f32 * step);
+            }
+        }
+
+        self.stretch.ahead |= self.at < before + frames;
+        let start = self.shared.loop_start.load(Relaxed) as f64;
+        let end = self.shared.loop_end.load(Relaxed) as f64;
+        let mut heard = self.at as f64 - self.stretch.stretcher.lag(how.speed);
+        if self.stretch.ahead {
+            if heard < start && end > start {
+                heard = end - (start - heard) % (end - start);
+            } else {
+                self.stretch.ahead = false;
+            }
+        }
+        self.heard = heard.max(0.0) as usize;
+    }
+
+    /// Gives the stretcher the sound before this place, so it's in full voice from here.
+    fn run_up(&mut self, tracks: &Tracks, how: Varispeed) {
+        self.aim(tracks);
+        self.at = self.heard + self.stretch.stretcher.lag(how.speed).round() as usize;
+        let count = self.stretch.stretcher.run_up(how.speed);
+        let stretch = &mut self.stretch;
+        stretch.input.clear();
+        for i in (1..=count).rev() {
+            let sound = self.at.checked_sub(i).map_or([0.0; 2], |at| sum(tracks, at, &self.to));
+            stretch.input.extend_from_slice(&sound);
+        }
+        stretch.stretcher.transpose(how.semitones);
+        stretch.stretcher.start(&stretch.input, how.speed);
+        stretch.semitones = how.semitones;
+        stretch.owed = 0.0;
+        stretch.ahead = false;
+        stretch.ready = true;
+        self.now.copy_from(&self.to);
+        self.tail = None;
     }
 
     fn pick_up_tracks(&mut self) {
@@ -217,9 +335,8 @@ impl Engine {
             }
         }
         if !continues {
-            self.at = 0;
+            self.go_to(0);
             self.was_playing = false;
-            self.tail = None;
         }
     }
 
@@ -244,7 +361,7 @@ impl Engine {
         let swap_fade = self.rate * SWAP_FADE;
         let step = 1.0 / (out.len() / 2).max(1) as f32;
         // Playing on from before the loop reaches it. From after it, it's left alone.
-        let mut inside = looping && self.at < end;
+        let mut inside = looping && self.heard < end;
         for (i, frame) in out.chunks_mut(2).enumerate() {
             let k = (i + 1) as f32 * step;
             self.now.volume = self.from.volume + (self.to.volume - self.from.volume) * k;
@@ -361,7 +478,7 @@ mod tests {
         let shared = Arc::new(Shared::default());
         *shared.tracks.lock().unwrap() = Some(tracks);
         shared.playing.store(true, Relaxed);
-        (Engine::new(shared.clone(), RATE), shared)
+        (Engine::new(shared.clone(), RATE).unwrap(), shared)
     }
 
     /// The left channel after a block, which is long enough for every fade to end.
@@ -423,6 +540,105 @@ mod tests {
         engine.render(&mut out);
         // 500 samples on is well clear of the fade at each turn.
         assert!((out[2 * 500] - ramp[1_000 + (10_000 - 3_000 + 500) % 2_000]).abs() < 1e-3);
+    }
+
+    /// A song of one tone, with a short burst of a higher one at `burst`.
+    fn tone(burst: usize) -> Arc<Tracks> {
+        let wave = |hz: f32, i: usize| (std::f32::consts::TAU * hz * i as f32 / RATE as f32).sin();
+        let sound: Vec<f32> = (0..96_000)
+            .map(|i| {
+                0.2 * wave(220.0, i) + if (burst..burst + 2_400).contains(&i) { 0.6 * wave(3_000.0, i) } else { 0.0 }
+            })
+            .collect();
+        let mut tracks = song(vec![], false);
+        if let Some(tracks) = Arc::get_mut(&mut tracks) {
+            tracks.frames = 96_000;
+            tracks.original = pack(&[sound.clone(), sound], RATE, 0.0, RATE).unwrap();
+        }
+        tracks
+    }
+
+    /// Plays in blocks as an output would, and says where each one began and how loud it was.
+    fn blocks(engine: &mut Engine, shared: &Shared, count: usize) -> Vec<(u64, f32, usize)> {
+        let mut out = vec![0.0; 480 * 2];
+        (0..count)
+            .map(|_| {
+                let at = shared.position.load(Relaxed);
+                engine.render(&mut out);
+                let left: Vec<f32> = out.iter().step_by(2).copied().collect();
+                let turns = left.windows(2).filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0).count();
+                (at, left.iter().fold(0f32, |a, v| a.max(v.abs())), turns)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn slower_sound_is_heard_where_the_position_says() {
+        for speed in [0.5f32, 0.75, 1.5] {
+            let (mut engine, shared) = engine(tone(48_000));
+            shared.speed.store(speed.to_bits(), Relaxed);
+            let heard = blocks(&mut engine, &shared, (90_000.0 / speed / 480.0) as usize);
+            let end = shared.position.load(Relaxed) as f32;
+            assert!((end - 90_000.0).abs() < 600.0, "{speed} went to {end}");
+            let loudest = heard.iter().filter(|(_, peak, _)| *peak > 0.5).map(|(at, ..)| *at as f32 + 240.0 * speed);
+            let (sum, count) = loudest.fold((0.0, 0.0), |(sum, n), at| (sum + at, n + 1.0));
+            assert!(count > 0.0, "the burst was lost at {speed}");
+            assert!((sum / count - 49_200.0).abs() < 960.0, "at {speed} the burst was at {}", sum / count);
+        }
+    }
+
+    #[test]
+    fn a_new_key_keeps_the_speed() {
+        let (mut engine, shared) = engine(tone(90_000));
+        shared.semitones.store(12f32.to_bits(), Relaxed);
+        let heard = blocks(&mut engine, &shared, 100);
+        assert!((shared.position.load(Relaxed) as i64 - 48_000).abs() < 100);
+        let turns: usize = heard[20..].iter().map(|(.., turns)| turns).sum();
+        // 0.8 s of 440 Hz instead of 220.
+        assert!((turns as i64 - 352).abs() < 12, "{turns}");
+    }
+
+    #[test]
+    fn a_slow_loop_stays_inside_and_keeps_going() {
+        let (mut engine, shared) = engine(tone(90_000));
+        shared.speed.store(0.5f32.to_bits(), Relaxed);
+        shared.loop_start.store(20_000, Relaxed);
+        shared.loop_end.store(44_000, Relaxed);
+        shared.looping.store(true, Relaxed);
+        shared.seek_to.store(20_000, Relaxed);
+        shared.position.store(20_000, Relaxed);
+        let heard = blocks(&mut engine, &shared, 400);
+        assert!(heard.iter().all(|(at, ..)| (19_990..=44_010).contains(at)), "{heard:?}");
+        let turns = heard.windows(2).filter(|pair| pair[1].0 < pair[0].0).count();
+        // 400 blocks are 96 000 frames of the song, and the loop has 24 000.
+        assert!((3..=4).contains(&turns), "{turns}");
+        assert!(heard[10..].iter().all(|(_, peak, _)| *peak > 0.12), "it never falls silent");
+    }
+
+    #[test]
+    fn going_back_to_normal_is_exact_again() {
+        let tracks = tone(90_000);
+        let (mut engine, shared) = engine(tracks.clone());
+        shared.speed.store(0.5f32.to_bits(), Relaxed);
+        blocks(&mut engine, &shared, 50);
+        shared.speed.store(1f32.to_bits(), Relaxed);
+        blocks(&mut engine, &shared, 10);
+        let at = shared.position.load(Relaxed) as usize;
+        let mut out = vec![0.0; 960];
+        engine.render(&mut out);
+        assert_eq!(out[100], f32::from(tracks.original.samples[0][at + 50]) / SCALE);
+    }
+
+    #[test]
+    fn it_stops_at_the_end_when_slowed_down() {
+        let (mut engine, shared) = engine(song(vec![], false));
+        shared.speed.store(0.5f32.to_bits(), Relaxed);
+        shared.seek_to.store(46_000, Relaxed);
+        blocks(&mut engine, &shared, 5);
+        assert!(shared.playing.load(Relaxed));
+        blocks(&mut engine, &shared, 10);
+        assert!(!shared.playing.load(Relaxed));
+        assert_eq!(shared.position.load(Relaxed), 48_000);
     }
 
     #[test]

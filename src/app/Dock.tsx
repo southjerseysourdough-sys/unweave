@@ -12,6 +12,7 @@ import { fitAll, useTimeline, zoom } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { isZoomed } from "@/lib/view";
 import { IconButton, Keys } from "./IconButton";
+import { Speed } from "./Speed";
 
 function Clock() {
   const ref = useRef<HTMLSpanElement>(null);
@@ -37,7 +38,8 @@ export function Dock() {
   const change = useSettings((s) => s.change);
   const zoomed = useTimeline((s) => isZoomed(s.view, duration));
   const mixed = Object.values(controls).some((c) => c && (c.solo || c.mute || c.gain !== 1));
-  const off = !song || silent !== null;
+  // With nothing to play through, pressing Play looks again.
+  const off = !song;
   return (
     <footer className="relative flex h-16 shrink-0 items-center gap-2 border-t plate px-4 [&>*]:relative">
       <NoiseTexture className="absolute! opacity-15" frequency="0.002 0.9" octaves={2} slope={0.5} />
@@ -102,29 +104,32 @@ export function Dock() {
             />
           }
         >
-          <Repeat /> {t("player.loop")}
+          <Repeat className="max-[1060px]:hidden" /> {t("player.loop")}
         </TooltipTrigger>
         <TooltipContent>
           {t("player.loopHint")} <Keys>L</Keys>
         </TooltipContent>
       </Tooltip>
-      <span aria-hidden className="mx-1 h-6 w-px bg-border" />
+      <Speed />
+      <span aria-hidden className="mx-1 h-6 w-px bg-border max-[1060px]:hidden" />
       <IconButton keys="−" label={t("player.zoomOut")} disabled={!zoomed} onClick={() => zoom(1.6)}>
         <ZoomOut />
       </IconButton>
       <IconButton keys="+" label={t("player.zoomIn")} onClick={() => zoom(1 / 1.6)}>
         <ZoomIn />
       </IconButton>
-      <IconButton keys="0" label={t("player.fit")} disabled={!zoomed} onClick={fitAll}>
-        <Maximize2 />
-      </IconButton>
-      <span aria-hidden className="mx-1 h-6 w-px bg-border" />
+      <span className="max-[1060px]:hidden">
+        <IconButton keys="0" label={t("player.fit")} disabled={!zoomed} onClick={fitAll}>
+          <Maximize2 />
+        </IconButton>
+      </span>
+      <span aria-hidden className="mx-1 h-6 w-px bg-border max-[1060px]:hidden" />
       {volume === 0 ? (
         <VolumeX aria-hidden className="size-4 text-muted-foreground" />
       ) : (
         <Volume2 aria-hidden className="size-4 text-muted-foreground" />
       )}
-      <div className="w-24 shrink-0">
+      <div className="w-24 shrink-0 max-[1060px]:w-16">
         <Slider aria-label={t("player.volume")} onValueChange={(v) => change({ volume: Number(v) })} value={volume} />
       </div>
     </footer>

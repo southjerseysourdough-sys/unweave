@@ -3,8 +3,8 @@
 //! Adapted from Prisjam's `playback` crate (MIT OR Apache-2.0), commit 997636c. The audio
 //! callback never waits: controls are atomics, and it only ever tries the lock on the song.
 //!
-//! Changed: no time-stretching, pitch or count-in. Added: stems that cover only part of a
-//! song, a one-switch comparison with the original, and reopening a lost output.
+//! Changed: no count-in. Added: stems that cover only part of a song, a one-switch comparison
+//! with the original, and reopening a lost output.
 
 mod engine;
 
@@ -20,6 +20,7 @@ use cpal::{FromSample, SampleFormat, SizedSample};
 use crate::audio::{self, Stereo};
 use crate::error::{Error, Result, reserve};
 use crate::session::Loaded;
+use crate::stretch::Varispeed;
 use crate::wav::FloatReader;
 use engine::{Engine, Shared};
 
@@ -105,6 +106,7 @@ impl Player {
         self.shared.playing.store(false, Relaxed);
         self.shared.looping.store(false, Relaxed);
         self.shared.original_only.store(false, Relaxed);
+        self.set_varispeed(Varispeed::default());
         self.install(Tracks {
             frames,
             original,
@@ -190,6 +192,13 @@ impl Player {
     /// For the whole mix, from 0 to 1.
     pub fn set_volume(&self, volume: f32) {
         self.shared.volume.store(volume.clamp(0.0, 1.0).to_bits(), Relaxed);
+    }
+
+    /// Slower, faster, higher or lower, from now on. Only what you hear changes.
+    pub fn set_varispeed(&self, how: Varispeed) {
+        let how = how.clamped();
+        self.shared.speed.store((how.speed as f32).to_bits(), Relaxed);
+        self.shared.semitones.store(how.semitones.to_bits(), Relaxed);
     }
 
     pub fn set_stem(&self, index: usize, gain: f32, audible: bool) {
@@ -293,7 +302,7 @@ fn build<T: SizedSample + FromSample<f32>>(
     shared: &Arc<Shared>,
 ) -> Result<cpal::Stream> {
     let outputs = usize::from(config.channels).max(1);
-    let mut engine = Engine::new(shared.clone(), config.sample_rate);
+    let mut engine = Engine::new(shared.clone(), config.sample_rate)?;
     let mut mix: Vec<f32> = Vec::with_capacity(16_384);
     let for_errors = shared.clone();
     device

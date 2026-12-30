@@ -16,3 +16,6 @@ src-tauri/dlls
 *.onnx
 *.part
 .claude/
+
+# Small enough to be part of the app: see licenses/basic-pitch.txt
+!crates/unweave-core/assets/basic-pitch.onnx

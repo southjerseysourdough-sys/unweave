@@ -1,20 +1,39 @@
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Download, FolderOpen, GripVertical, Loader2, MicOff } from "lucide-react";
+import { ChevronDown, Download, FolderOpen, GripVertical, Loader2, MicOff, Repeat, SlidersHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Format } from "@/lib/backend";
+import type { Format, Midi } from "@/lib/backend";
 import { fileName, formatTime, rateName } from "@/lib/display";
 import { t } from "@/lib/i18n";
 import { saveFolder, useSettings } from "@/lib/settings";
-import { cancelSong, isRunning, save, show, type Song, useSongs } from "@/lib/songs";
-import { COUNTS, LANES, type Layout } from "@/lib/stems";
+import { bpmText } from "@/lib/music";
+import { usePlayer } from "@/lib/player";
+import {
+  cancelSong,
+  choose,
+  chosen,
+  firstOf,
+  isRunning,
+  save,
+  saveLoop,
+  saveMix,
+  saveStems,
+  show,
+  type Song,
+  useSongs,
+} from "@/lib/songs";
+import { COUNTS, LANES, type Layout, threadColor } from "@/lib/stems";
 import { cn } from "@/lib/utils";
 import { useDragOut } from "./dragOut";
+import { keyText } from "./Speed";
 import { Status } from "./Status";
+import { StemIcon } from "./StemIcon";
 
 const FORMATS: Format[] = ["wav16", "wav24", "wav32", "flac"];
+const MIDI: Midi[] = ["no", "also", "only"];
 
 function Layouts() {
   const layout = useSettings((s) => s.layout);
@@ -51,71 +70,180 @@ function Layouts() {
   );
 }
 
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  name,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: T[];
+  name: (id: T) => string;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span>{label}</span>
+      <Select onValueChange={(v) => onChange(v as T)} value={value}>
+        <SelectTrigger aria-label={label} className="w-48">
+          <SelectValue>{name(value)}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((id) => (
+            <SelectItem key={id} value={id}>
+              {name(id)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function Toggle(props: { id: string; label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex items-start justify-between gap-4" htmlFor={props.id}>
+      <span>
+        {props.label}
+        <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{props.hint}</span>
+      </span>
+      <Switch checked={props.on} id={props.id} onCheckedChange={props.onChange} />
+    </label>
+  );
+}
+
+function Action(props: { icon: ReactNode; label: string; hint: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <Button
+      className="h-auto justify-start gap-3 rounded-lg px-3 py-2 text-left whitespace-normal"
+      disabled={props.disabled}
+      onClick={props.onClick}
+      variant="outline"
+    >
+      {props.icon}
+      <span className="min-w-0">
+        {props.label}
+        <span className="block truncate text-xs font-normal text-muted-foreground">{props.hint}</span>
+      </span>
+    </Button>
+  );
+}
+
 function SaveMenu({ song }: { song: Song }) {
-  const { format, exactSum, layout, change } = useSettings();
+  const { format, exactSum, layout, midi, zip, change } = useSettings();
+  const loop = usePlayer((s) => s.loop);
+  const skipped = useSongs((s) => s.skipped);
   const ready = song.phase === "done" && !song.saving;
   const catcher = LANES[layout].at(-1)?.id ?? "other";
+  const picked = chosen(skipped);
   return (
     <Popover.Root>
       <Popover.Trigger
-        render={<Button aria-label={t("format.label")} className="w-8 rounded-l-none border-l-black/50 px-0" />}
+        render={<Button aria-label={t("save.options")} className="w-8 rounded-l-none border-l-black/50 px-0" />}
       >
         <ChevronDown />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" className="isolate z-40" sideOffset={8}>
-          <Popover.Popup className="flex w-80 origin-(--transform-origin) flex-col gap-4 rounded-xl border bg-popover p-4 shadow-xl outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
-            <div className="flex items-center justify-between gap-3">
-              <span>{t("format.label")}</span>
-              <Select onValueChange={(v) => change({ format: v as Format })} value={format}>
-                <SelectTrigger aria-label={t("format.label")} className="w-44">
-                  <SelectValue>{t(`format.${format}`)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {FORMATS.map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {t(`format.${id}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <Popover.Popup className="flex max-h-(--available-height) w-[23rem] origin-(--transform-origin) flex-col gap-3.5 overflow-y-auto rounded-xl border bg-popover p-4 shadow-xl outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+            <fieldset>
+              <legend className="mb-2">{t("save.which")}</legend>
+              <div className="grid grid-cols-3 gap-1.5">
+                {LANES[layout].map(({ id }) => {
+                  const on = picked.includes(id);
+                  return (
+                    <label
+                      className={cn(
+                        "relative flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] transition-colors has-focus-visible:outline-2 has-focus-visible:outline-ring",
+                        on ? "border-input bg-secondary" : "border-dashed text-muted-foreground hover:text-foreground",
+                      )}
+                      key={id}
+                    >
+                      <input
+                        checked={on}
+                        className="absolute inset-0 opacity-0"
+                        onChange={(event) => choose(id, event.target.checked)}
+                        type="checkbox"
+                      />
+                      <StemIcon
+                        className="size-3.5 shrink-0"
+                        id={id}
+                        style={{ color: on ? threadColor(id) : "currentColor" }}
+                      />
+                      <span className="truncate">{t(`stem.${id}`)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <Choice
+              label={t("format.label")}
+              name={(id) => t(`format.${id}`)}
+              onChange={(id) => change({ format: id })}
+              options={FORMATS}
+              value={format}
+            />
+            <Choice
+              label={t("midi.label")}
+              name={(id) => t(`midi.${id}`)}
+              onChange={(id) => change({ midi: id })}
+              options={MIDI}
+              value={midi}
+            />
+            {midi === "no" ? null : (
+              <p className="-mt-2 text-xs leading-snug text-muted-foreground">{t("midi.hint")}</p>
+            )}
+            <Toggle
+              hint={t("zip.hint")}
+              id="zip"
+              label={t("zip.label")}
+              on={zip}
+              onChange={(on) => change({ zip: on })}
+            />
+            <Toggle
+              hint={t("exact.hint", { stem: t(`stem.${catcher}`) })}
+              id="exact"
+              label={t("exact.label")}
+              on={exactSum}
+              onChange={(on) => change({ exactSum: on })}
+            />
+            <div className="-mx-4 h-px shrink-0 bg-border" />
+            <div className="flex flex-col gap-2">
+              <Action
+                disabled={!ready}
+                hint={loop?.on ? t("save.mixLoop") : t("save.mixHint")}
+                icon={<SlidersHorizontal />}
+                label={t("save.mix")}
+                onClick={() => saveMix(song.id)}
+              />
+              <Action
+                disabled={!ready || !loop || picked.length === 0}
+                hint={
+                  loop
+                    ? t("save.loopHint", { start: formatTime(loop.start), end: formatTime(loop.end) })
+                    : t("save.loopNone")
+                }
+                icon={<Repeat />}
+                label={t("save.loop")}
+                onClick={() => saveLoop(song.id)}
+              />
+              <Action
+                disabled={!ready}
+                hint={t("save.karaokeHint")}
+                icon={<MicOff />}
+                label={t("save.karaoke")}
+                onClick={() => void save(song.id, { layout: "karaoke", midi: "no", zip: false })}
+              />
+              <Action
+                disabled={!song.saved}
+                hint={fileName(song.saved?.folder ?? saveFolder())}
+                icon={<FolderOpen />}
+                label={t("list.show")}
+                onClick={() => song.saved && void show(firstOf(song.saved))}
+              />
             </div>
-            <label className="flex items-start justify-between gap-4" htmlFor="exact">
-              <span>
-                {t("exact.label")}
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                  {t("exact.hint", { stem: t(`stem.${catcher}`) })}
-                </span>
-              </span>
-              <Switch checked={exactSum} id="exact" onCheckedChange={(on) => change({ exactSum: on })} />
-            </label>
-            <div className="-mx-4 h-px bg-border" />
-            <Button
-              className="h-auto justify-start gap-3 rounded-lg px-3 py-2 text-left whitespace-normal"
-              disabled={!ready}
-              onClick={() => void save(song.id, { layout: "karaoke" })}
-              variant="outline"
-            >
-              <MicOff />
-              <span>
-                {t("save.karaoke")}
-                <span className="block text-xs font-normal text-muted-foreground">{t("save.karaokeHint")}</span>
-              </span>
-            </Button>
-            <Button
-              className="h-auto justify-start gap-3 rounded-lg px-3 py-2 text-left"
-              disabled={!song.saved}
-              onClick={() => void show(song.saved?.files[0]?.path ?? saveFolder())}
-              variant="outline"
-            >
-              <FolderOpen />
-              <span className="min-w-0">
-                {t("list.show")}
-                <span className="block truncate text-xs font-normal text-muted-foreground">
-                  {fileName(song.saved?.folder ?? saveFolder())}
-                </span>
-              </span>
-            </Button>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -127,6 +255,11 @@ export function Header({ song }: { song: Song }) {
   const running = useSongs((s) => s.running);
   const drag = useDragOut(song.id, null);
   const ready = song.phase === "done";
+  const skipped = useSongs((s) => s.skipped);
+  const layout = useSettings((s) => s.layout);
+  const count = chosen(skipped).length;
+  const { bpm = null } = song.music ?? {};
+  const heard = [bpm ? t("music.bpm", { bpm: bpmText(bpm) }) : null, keyText(song.music)].filter(Boolean).join(" · ");
   return (
     <header className="flex h-[72px] shrink-0 items-center gap-3 pr-4 pl-5">
       <div className="mr-auto min-w-0">
@@ -141,6 +274,7 @@ export function Header({ song }: { song: Song }) {
               {song.sampleRate ? ` · ${rateName(song.sampleRate)}` : ""}
             </span>
           ) : null}
+          {heard ? <span className="ml-1 shrink-0 font-mono text-xs text-foreground">{heard}</span> : null}
           {song.note ? <span className="truncate text-xs text-warning">{song.note}</span> : null}
           {running?.fallback && isRunning(song) ? <span className="sr-only">{t("device.fell")}</span> : null}
         </div>
@@ -157,25 +291,29 @@ export function Header({ song }: { song: Song }) {
               render={
                 <Button
                   className={cn("gap-1.5 pl-2.5!", ready && "cursor-grab active:cursor-grabbing")}
-                  disabled={!ready}
+                  disabled={!ready || count === 0}
                   onPointerDown={drag.onPointerDown}
                   variant="outline"
                 />
               }
             >
               {drag.preparing ? <Loader2 className="animate-spin" /> : <GripVertical />}
-              {t("drag.all")}
+              {count === LANES[layout].length ? t("drag.all") : t("drag.some", { count })}
             </TooltipTrigger>
             <TooltipContent side="bottom">{t("drag.allHint")}</TooltipContent>
           </Tooltip>
           <div className="flex shrink-0">
             <Button
               className="rounded-r-none pl-3!"
-              disabled={!ready || song.saving}
-              onClick={() => void save(song.id)}
+              disabled={!ready || song.saving || count === 0}
+              onClick={() => saveStems(song.id)}
             >
               {song.saving ? <Loader2 className="animate-spin" /> : <Download />}
-              {song.saving ? t("save.saving") : t("save.stems")}
+              {song.saving
+                ? t("save.saving")
+                : count === LANES[layout].length
+                  ? t("save.stems")
+                  : t("save.some", { count })}
             </Button>
             <SaveMenu song={song} />
           </div>

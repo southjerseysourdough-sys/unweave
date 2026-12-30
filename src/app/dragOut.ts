@@ -3,7 +3,7 @@ import { type PointerEvent, useState } from "react";
 import { toast } from "sonner";
 import { backend } from "@/lib/backend";
 import { t } from "@/lib/i18n";
-import { filesToDrag } from "@/lib/songs";
+import { chosen, filesToDrag } from "@/lib/songs";
 import { LANES, type StemId } from "@/lib/stems";
 import { useSettings } from "@/lib/settings";
 
@@ -67,18 +67,18 @@ export function useDragOut(songId: string, stem: StemId | null) {
     };
     const start = async () => {
       setPreparing(true);
-      const saved = await filesToDrag(songId);
+      const saved = await filesToDrag(songId, stem);
       setPreparing(false);
-      if (!saved) return stop();
+      if (!saved || saved.length === 0) return stop();
       if (!held) {
         // Writing the files took longer than the drag did.
         toast.info(t("drag.again"));
         return;
       }
       stop();
-      const files = stem ? saved.files.filter((file) => file.id === stem) : saved.files;
-      const lanes = LANES[useSettings.getState().layout].filter((lane) => !stem || lane.id === stem);
-      const label = stem ? t(`stem.${stem}`) : t("layout.count", { count: files.length });
+      const ids = stem ? [stem] : chosen();
+      const lanes = LANES[useSettings.getState().layout].filter((lane) => ids.includes(lane.id));
+      const label = stem ? t(`stem.${stem}`) : t("layout.count", { count: saved.length });
       const image = picture(label, lanes.map((lane) => `--${lane.id}`));
       dragOut.active = true;
       const end = () => {
@@ -88,7 +88,7 @@ export function useDragOut(songId: string, stem: StemId | null) {
         }, 300);
       };
       try {
-        await backend.startDrag(files.map((file) => file.path), image, end);
+        await backend.startDrag(saved, image, end);
       } catch (err) {
         console.error("could not start the drag", err);
         end();

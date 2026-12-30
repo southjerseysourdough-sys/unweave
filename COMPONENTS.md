@@ -15,12 +15,25 @@ MIT OR Apache-2.0. Its crates are marked `publish = false`, so the parts we need
 | `device.rs` | `crates/infer` | Kept the pinned `ort` version and `api-21`. Turned ONNX Runtime's telemetry off, and DirectML's graph fusion off ([why](#a-directml-bug-worth-knowing-about)). |
 | `demucs.rs`, `stft.rs` | `crates/separate` | Streams: each stretch is handed over once it's final, so memory doesn't grow with the song. Can separate just a window. A chunk that fails on the GPU runs again on the CPU, and so does one whose stems don't add up to anything like the song. |
 | `models.rs` | `crates/separate`, model store | Downloads resume and an imported file is checked too. |
-| `player/` | `crates/playback` | Packs stems straight from disk, plays the original where stems aren't ready, and can swap stems while it plays. Left out: time stretch, pitch, count-in and click. |
+| `player/` | `crates/playback` | Packs stems straight from disk, plays the original where stems aren't ready, and can swap stems while it plays. Left out: count-in and click. |
+| `stretch.rs` | `crates/playback` | The same stretcher with a smaller C++ wrapper of our own, and it can also write a file. |
+| `music.rs` | `crates/analyze`, `key.rs` | The key finder, which can now say it doesn't know. Tempo and beats are our own, from the stems, with no model. |
+| `midi/notes.rs`, `midi/file.rs` | `crates/analyze`, `notes.rs` | Joins ringing notes and splits repeated ones. Left out: pitch bends and guitar tab steps. |
 | `src/app/Wave.tsx`, `src/app/Lanes.tsx` | `app/src/Lanes.tsx` | Waveform bars, ruler dragging, wheel zoom and playhead. Rewritten for our stores and layout. |
 | `src/lib/view.ts` | `app/src/view.ts` | Unchanged, but for a color helper that's left out. |
 | `src/lib/player.ts` | `app/src/useTransport.ts` | The polling and gliding playhead, as a store. |
 
 Not brought over: tabs, chords, notation, the guitar rig, tab search and the CUDA pack.
+
+### For music
+
+| Piece | File | Source | License | What changed |
+| --- | --- | --- | --- | --- |
+| Basic Pitch's model | `crates/unweave-core/assets/basic-pitch.onnx` | [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify | Apache-2.0 | Nothing. It hears notes for MIDI, and ships inside the app. |
+| Turning its answers into notes | `crates/unweave-core/src/midi/notes.rs` | Basic Pitch's `note_creation.py`, through Prisjam | Apache-2.0 | In Rust. See above. |
+| Signalsmith Stretch and Linear | `crates/unweave-core/vendor/signalsmith/` | [Signalsmith Audio](https://github.com/Signalsmith-Audio/signalsmith-stretch) | MIT | Nothing, but platform files we don't use are left out. |
+
+Drum notes, in `midi/drums.rs`, are our own and use no model.
 
 The model is [Demucs](https://github.com/facebookresearch/demucs) (code MIT). See [MODEL_LICENSES.md](MODEL_LICENSES.md).
 

@@ -122,9 +122,13 @@ const SHORTCUTS: [string, string[]][] = [
   ["keys.skip", ["←", "→"]],
   ["keys.loop", ["L"]],
   ["keys.loopEdges", ["I", "O"]],
+  ["keys.speed", ["[", "]"]],
+  ["keys.pitch", ["Shift+[", "Shift+]"]],
+  ["keys.plain", ["\\"]],
   ["keys.zoom", ["+", "−", "0"]],
   ["keys.add", [`${MOD}O`]],
   ["keys.save", [`${MOD}S`]],
+  ["keys.saveMix", [`${MOD}Shift+S`]],
 ];
 
 export function Shortcuts({ open, onOpenChange }: Props) {
@@ -188,8 +192,8 @@ export function Clipping() {
               }}
               variant="outline"
             >
-              {t(`clip.${name}`, values)}
-              <span className="text-xs font-normal text-muted-foreground">{t(`clip.${name}Hint`)}</span>
+              {t(name === "lower" && options.mix ? "clip.lowerMix" : `clip.${name}`, values)}
+              <span className="text-xs font-normal text-muted-foreground">{t(name === "lower" && options.mix ? "clip.lowerMixHint" : `clip.${name}Hint`)}</span>
             </Button>
           ))}
         </div>

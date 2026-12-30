@@ -24,7 +24,12 @@ asks about first. After that it works offline.
 - **Quick Listen.** About 20 seconds around the playhead come first, so you hear stems within seconds while the rest is still being found.
 - **Six stems, or four, or two.** Switch at any time. It's instant, because they're all sums of the same six.
 - **Drag into your DAW.** One stem or all of them. Every file starts at the same sample and has the same length.
+- **Pick what to save.** All the stems or just the ones you tick, in a folder or as one zip file.
+- **MIDI.** The notes of each stem, with the sound or without it. Drums and bass come out best: see [how accurate it is](docs/midi.md).
+- **Tempo and key** of every song, and loops that snap to its beats.
+- **Slow down, speed up or change key** to play along, from 25% to 150% and up to an octave either way.
 - **Solo, mute, volume and loop,** and one key to compare with the original.
+- **Save your mix** as one song, just as you hear it, or save only the part that loops.
 - **WAV in 16, 24 or 32-bit float, or FLAC,** at the song's own sample rate.
 - **Exact Sum** puts whatever the model missed into Other, so the stems add back up to the original.
 - **Karaoke,** as one file with everything but the vocals.
@@ -44,13 +49,16 @@ Piano is the weakest stem, and guitar comes next. That's the model, and the app 
 | 1 to 6, Shift+1 to 6 | Solo or mute a stem |
 | Left, Right | Skip 5 seconds |
 | L, I, O | Turn the loop on or off, start it or end it here |
+| [ and ], Shift+[ and ] | Slower or faster, lower or higher |
+| \\ | Back to normal speed and key |
 | +, −, 0 | Zoom, or show the whole song |
-| Ctrl+O, Ctrl+S | Add songs, save stems |
+| Ctrl+O, Ctrl+S, Ctrl+Shift+S | Add songs, save stems, save your mix |
 
 ### Command line
 
 ```sh
 unweave song.mp3 --stems 6 --out folder
+unweave song.mp3 --only vocals,bass --midi --zip
 ```
 
 Add `--json` for scripts. The engine is also a Rust library, `unweave-core`: see [Building on Unweave](docs/library.md) and
@@ -76,10 +84,13 @@ That's a fast computer, so expect longer on most. [How it was measured](docs/ben
 | Made for | Stems into a DAW | Practising along | Research, scripts | Quick jobs |
 | Runs on your computer | Yes | Yes | Yes | No, you upload the song |
 | Needs Python | No | No | Yes | No |
-| Tabs, chords and practice tools | No | **Yes** | No | Some |
+| Slow down, change key | Yes | Yes | No | Some |
+| MIDI | Yes, best for drums and bass | Yes | No | Some |
+| Tabs, chords, metronome, amps | No | **Yes** | No | Some |
 | Choice of models | One | One, with extras for bass and guitar | **Several** | Varies |
 
-Demucs' larger models can sound better than the one here, and some paid services do too. If you want to learn a song, Prisjam is the better choice.
+Demucs' larger models can sound better than the one here, and some paid services do too. If you want to
+learn a song, Prisjam does far more for that.
 
 ## Status
 
@@ -95,6 +106,8 @@ Demucs' larger models can sound better than the one here, and some paid services
 - Opus files aren't supported yet.
 - Stems from M4A files line up with each other, but can start slightly later than the original in a DAW, because of padding that AAC adds.
 - Dragging out was tested into another Windows program, and not yet in FL Studio or any other DAW.
+- Tempo and key were tested on made up songs, and can be wrong on real ones. Half and double tempo are easy to mix up, so there's a button for that.
+- MIDI is a starting point, not a finished part. Drums only come out as kick, snare and hi-hat.
 - There's one model, and it's English only for now. [Translations are welcome](CONTRIBUTING.md#add-a-language).
 
 [The roadmap](ROADMAP.md) has what's next.
@@ -115,6 +128,8 @@ npm run app
 
 - [Prisjam](https://github.com/beyond009/prisjam) (MIT OR Apache-2.0). Much of `unweave-core` began as its decoding, separation and playback code.
 - [Demucs](https://github.com/facebookresearch/demucs), by Simon Rouard, Francisco Massa and Alexandre Défossez at Meta AI (code MIT).
+- [Basic Pitch](https://github.com/spotify/basic-pitch), by Spotify (Apache-2.0), hears the notes for MIDI. It's 230 KB and comes with the app.
+- [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) (MIT), for playing slower, faster, higher or lower.
 - [React Bits](https://reactbits.dev), for the threads. [Unreel](https://github.com/southjerseysourdough-sys/unreel), for the window around them.
 - [COMPONENTS.md](COMPONENTS.md) lists everything, with what we changed.
 

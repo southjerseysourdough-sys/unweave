@@ -62,6 +62,34 @@ pub fn stems(seconds: f64, rate: u32) -> Vec<Stereo> {
         .collect()
 }
 
+/// When each note of a stem starts, and which it is, as MIDI numbers it.
+#[allow(dead_code)]
+pub fn notes(stem: &str, seconds: f64) -> Vec<(f64, i32)> {
+    let half = 60.0 / TEMPO / 2.0;
+    let mut out = Vec::new();
+    for i in 0..(seconds / half) as usize {
+        let at = i as f64 * half;
+        let (root, notes) = chord(i);
+        match stem {
+            "vocals" if LINE[i % 32].abs() != 99 => out.push((at, 57 + LINE[i % 32])),
+            "drums" => {
+                out.extend(matches!(i % 8, 0 | 4 | 5).then_some((at, 36)));
+                out.extend((i % 4 == 2).then_some((at, 38)));
+                out.push((at, 42));
+            }
+            "bass" => out.push((at, 33 + root + if i % 8 == 7 { 12 } else { 0 })),
+            "guitar" => {
+                let up = if i % 8 == 5 { 36 } else { 24 };
+                out.push((at, 33 + up + notes[[0, 1, 2, 1, 0, 2, 1, 2][i % 8]]));
+            }
+            "piano" if i % 2 == 0 && i / 2 % 4 != 1 => out.extend(notes.map(|note| (at, 57 + note))),
+            _ => {}
+        }
+    }
+    out
+}
+
+#[allow(dead_code)]
 pub fn mix(stems: &[Stereo]) -> Stereo {
     [0, 1].map(|c| (0..stems[0][c].len()).map(|i| stems.iter().map(|stem| stem[c][i]).sum()).collect())
 }

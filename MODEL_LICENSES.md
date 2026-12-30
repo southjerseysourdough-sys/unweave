@@ -38,6 +38,11 @@ They disagree, so here is each one. All were read on 29 December 2026.
 - **If you want to use stems commercially, that is your decision to make.** Ask the author or a lawyer.
 - If the author clarifies the terms, please open an issue so this page can be corrected.
 
+## Basic Pitch
+
+A second, small model finds the notes for MIDI: [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify, 230 KB, inside the app.
+The repository, weights included, is under [Apache-2.0](licenses/basic-pitch.txt), so it has none of the questions above.
+
 ## Adding a model
 
 Models are listed in [`crates/unweave-core/src/models.json`](crates/unweave-core/src/models.json), so adding

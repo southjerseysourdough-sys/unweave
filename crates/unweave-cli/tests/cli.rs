@@ -31,6 +31,16 @@ fn the_wrong_model_file_is_refused() -> Test {
 }
 
 #[test]
+fn a_part_of_a_song_has_to_make_sense() -> Test {
+    let dir = tempfile::tempdir()?;
+    for (part, code) in [("1:02-1:18", 1), ("62.5-78", 1), ("1:18-1:02", 2), ("half", 2), ("a-b", 2)] {
+        // 1 means it got as far as looking for the model.
+        assert_eq!(unweave(&["song.mp3", "--json", "--part", part], dir.path())?.status.code(), Some(code), "{part}");
+    }
+    Ok(())
+}
+
+#[test]
 fn only_two_four_or_six_stems() -> Test {
     let dir = tempfile::tempdir()?;
     assert_eq!(unweave(&["song.mp3", "--stems", "5"], dir.path())?.status.code(), Some(2));

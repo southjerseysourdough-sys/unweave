@@ -8,7 +8,7 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use unweave_core::{
-    CancelToken, DeviceChoice, Event, ExportOptions, Format, Layout, Loaded, Manifest, QuickRequests, Separator,
+    About, CancelToken, DeviceChoice, Event, ExportOptions, Format, Layout, Loaded, Manifest, QuickRequests, Separator,
     default_folder, export, separate,
 };
 
@@ -40,7 +40,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let options = ExportOptions { layout: Layout::Four, format: Format::Wav24, exact_sum: true, ..Default::default() };
     let name = song_file.file_stem().unwrap_or_default().to_string_lossy();
     let source = song_file.file_name().unwrap_or_default().to_string_lossy();
-    let saved = export(&loaded, &name, &source, &model.id, &out, &options, &cancel, |_| {})?;
+    let about = About { name: &name, file: &source, model: &model.id, music: None };
+    let saved = export(&loaded, &about, &out, &options, &cancel, |_| {})?;
     eprintln!();
     for stem in saved.files {
         println!("{:<8} {}", stem.name, stem.path.display());

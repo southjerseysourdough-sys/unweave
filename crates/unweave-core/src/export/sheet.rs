@@ -29,6 +29,14 @@ pub struct Sheet {
     pub exact_sum: bool,
     pub gain_db: f32,
     pub model: String,
+    /// Where in the original the files begin, in seconds, when they're only a part of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<f64>,
+    /// The tempo and key Unweave heard. Left out when it wasn't sure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bpm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
     pub stems: Vec<SheetStem>,
 }
 
@@ -39,6 +47,9 @@ pub struct SheetStem {
     /// Beside this file.
     pub file: String,
     pub peak: f32,
+    /// The stem's notes, also beside this file, when they were asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub midi: Option<String>,
 }
 
 impl Sheet {

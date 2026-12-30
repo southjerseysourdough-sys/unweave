@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { formatSize, formatTime, gainText, roundUp } from "./display.ts";
+import { bars, keyParts, snap, snapRange } from "./music.ts";
 import { audible, mixOf } from "./player.ts";
 import { clean, DEFAULTS } from "./settings.ts";
 import { LANES, SOURCES } from "./stems.ts";
@@ -30,10 +31,34 @@ test("solo wins over mute, and works on a whole lane", () => {
   assert.equal(mix.volume, 1);
 });
 
+test("keys move and are spelled like charts", () => {
+  const name = (tonic: number, minor: boolean, by = 0) => keyParts({ tonic, minor }, by).tonic;
+  assert.equal(name(9, true), "A");
+  assert.equal(name(9, true, 1), "B♭");
+  assert.equal(name(9, true, -12), "A");
+  assert.equal(name(6, false), "F♯");
+  assert.equal(name(3, true), "E♭");
+  assert.equal(name(11, false), "B");
+});
+
+test("loops land on beats", () => {
+  const beats = Array.from({ length: 40 }, (_, i) => 5 + i / 2);
+  assert.equal(snap(beats, 7.2), 7);
+  assert.equal(snap(beats, 7.3), 7.5);
+  assert.equal(snap(beats, 1), 1, "an intro without beats is left alone");
+  assert.equal(snap([], 7.2), 7.2);
+  assert.deepEqual(snapRange(beats, { start: 6.1, end: 9.9, on: true }), { start: 6, end: 10, on: true });
+  assert.deepEqual(snapRange(beats, { start: 6.1, end: 6.2 }), { start: 6, end: 6.5 });
+  assert.deepEqual(snapRange([], { start: 6.1, end: 6.2 }), { start: 6.1, end: 6.2 });
+  assert.deepEqual(bars(beats, 7.1), { start: 7, end: 15 });
+  assert.equal(bars(beats, 24), null);
+  assert.equal(bars([], 3), null);
+});
+
 test("damaged settings fall back one by one", () => {
   assert.deepEqual(clean(null), DEFAULTS);
   assert.deepEqual(clean("nonsense"), DEFAULTS);
-  const kept = clean({ layout: "four", format: "mp3", volume: 900, exactSum: true, device: "tpu", folder: "" });
+  const kept = clean({ midi: "loud", zip: 1, layout: "four", format: "mp3", volume: 900, exactSum: true, device: "tpu", folder: "" });
   assert.deepEqual(kept, { ...DEFAULTS, layout: "four", exactSum: true });
 });
 

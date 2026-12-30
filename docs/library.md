@@ -16,8 +16,12 @@ song was done, `1` when any failed and `130` after Ctrl+C. Try `unweave --help` 
 | `started` | `song` |
 | `device` | `device` (`direct-ml`, `core-ml` or `cpu`), and `fallback`: why the graphics card isn't in use, or `null` |
 | `progress` | `fraction`, 0 to 1 |
-| `done` | `song`, `result` with `folder`, `files`, `sampleRate`, `frames` and `format` |
+| `music` | `bpm`, `steady` and `key`, such as `A minor`. `null` when it wasn't sure |
+| `done` | `song`, `result` with `folder`, `files`, `midi`, `zip`, `sampleRate`, `frames` and `format` |
 | `failed` | `song`, `code` such as `corrupt` or `disk_full`, `message` |
+
+`--only vocals,bass` saves just those stems, `--midi` adds their notes, `--midi only` leaves the sound out, `--zip` makes one file, and
+`--part 1:02-1:18` saves only that part.
 
 Or read the [`unweave.json`](unweave-json.md) it leaves beside the stems.
 
@@ -41,12 +45,14 @@ What happens, in order:
 2. `Loaded::new` decodes a song into a work folder. The song itself is only read.
 3. `Separator::open` starts the model on the GPU or CPU. Keep it for the next song, because opening takes longer than a chunk does.
 4. `separate` sends `Event`s: the device, Quick Listen, then each stretch as it's final. Stems grow on disk, so memory doesn't grow with the song.
-5. `export` writes any `Layout` and `Format`, through a temporary folder that's moved into place at the end.
+5. `Music::of` finds the tempo, beats and key. It's optional.
+6. `export` writes any `Layout` and `Format`, and MIDI if asked, through a temporary folder that's moved into place at the end.
 
 | Feature | Default | What it adds |
 | --- | --- | --- |
 | `download` | on | Fetching models. Without it nothing in the crate touches the network. |
-| `playback` | off | `player::Player`, which plays stems in step with solo, mute, volume and loop |
+| `playback` | off | `player::Player`, which plays stems in step with solo, mute, volume, loop, speed and key. Turns `stretch` on. |
+| `stretch` | off | Saving a mix at another speed or key. Needs a C++ compiler. |
 
 ONNX Runtime comes with the build. On Windows, ship the `DirectML.dll` that lands beside your program: the one in Windows is often too old.
 

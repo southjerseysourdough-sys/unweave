@@ -9,8 +9,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use unweave_core::{
-    CancelToken, Error, ExportOptions, Format, Layout, Loaded, Manifest, Model, SAMPLE_RATE, Sheet, decode, export,
-    read_header, sha256,
+    About, CancelToken, Error, ExportOptions, Format, Key, Layout, Loaded, Manifest, Midi, Mix, Model, Music,
+    SAMPLE_RATE, Sheet, decode, export, find_songs, read_header, sha256,
 };
 
 type Test = Result<(), Box<dyn std::error::Error>>;
@@ -48,8 +48,10 @@ fn loaded(folder: &Path, seconds: f64, rate: u32, level: f32) -> Result<Loaded, 
 }
 
 fn save(loaded: &Loaded, out: &Path, options: &ExportOptions) -> unweave_core::Result<unweave_core::Exported> {
-    export(loaded, "My song", "mix.wav", "test", out, options, &CancelToken::new(), |_| {})
+    export(loaded, &ABOUT, out, options, &CancelToken::new(), |_| {})
 }
+
+const ABOUT: About = About { name: "My song", file: "mix.wav", model: "test", music: None };
 
 #[test]
 fn every_layout_and_format_lines_up() -> Test {
@@ -136,9 +138,9 @@ fn clipping_is_refused_until_someone_chooses() -> Test {
     let options = ExportOptions { format: Format::Wav24, ..Default::default() };
     let Err(Error::WouldClip(clip)) = save(&loaded, &out, &options) else { return Err("it didn't warn".into()) };
     assert_eq!(fs::read_dir(&out)?.count(), 0, "a refused export left something behind");
-    save(&loaded, &out, &ExportOptions { format: Format::Wav32, ..options })?;
-    save(&loaded, &out, &ExportOptions { allow_clipping: true, ..options })?;
-    let turned_down = save(&loaded, &out, &ExportOptions { gain_db: -(clip.over_db + 0.1), ..options })?;
+    save(&loaded, &out, &ExportOptions { format: Format::Wav32, ..options.clone() })?;
+    save(&loaded, &out, &ExportOptions { allow_clipping: true, ..options.clone() })?;
+    let turned_down = save(&loaded, &out, &ExportOptions { gain_db: -(clip.over_db + 0.1), ..options.clone() })?;
     assert!(turned_down.files.iter().all(|file| file.peak <= 1.0));
     Ok(())
 }
@@ -152,13 +154,166 @@ fn nothing_is_replaced_and_a_cancelled_export_leaves_nothing() -> Test {
     let folders = [save(&loaded, &out, &options)?.folder, save(&loaded, &out, &options)?.folder];
     assert_ne!(folders[0], folders[1]);
     let cancel = CancelToken::new();
-    let stopped = export(&loaded, "My song", "mix.wav", "test", &out, &options, &cancel, |at| {
+    let stopped = export(&loaded, &ABOUT, &out, &options, &cancel, |at| {
         if at > 0.4 {
             cancel.cancel();
         }
     });
     assert!(matches!(stopped, Err(Error::Cancelled)));
     assert_eq!(fs::read_dir(&out)?.count(), 2);
+    Ok(())
+}
+
+fn names_in(folder: &Path) -> Result<Vec<String>, std::io::Error> {
+    let mut names: Vec<String> =
+        fs::read_dir(folder)?.flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    Ok(names)
+}
+
+#[test]
+fn only_the_chosen_stems_are_saved() -> Test {
+    let dir = tempfile::tempdir()?;
+    let loaded = loaded(dir.path(), 2.0, 44_100, 0.9)?;
+    let out = dir.path().join("out");
+    let whole = save(&loaded, &out, &ExportOptions { exact_sum: true, ..Default::default() })?;
+    let only = vec!["bass".to_owned(), "other".to_owned()];
+    let some = save(&loaded, &out, &ExportOptions { exact_sum: true, only, ..Default::default() })?;
+    assert_eq!(names_in(&some.folder)?, ["My song - Bass.wav", "My song - Other.wav", "unweave.json"]);
+    // The last one still holds what the model missed from the whole song.
+    assert_eq!(fs::read(&some.files[1].path)?, fs::read(&whole.files[5].path)?);
+    assert!(Sheet::read(&whole.folder.join("unweave.json"))?.exact_sum);
+    assert!(!Sheet::read(&some.folder.join("unweave.json"))?.exact_sum, "two of six don't add up to the song");
+    let none = save(&loaded, &out, &ExportOptions { only: vec!["tuba".into()], ..Default::default() });
+    assert!(matches!(none, Err(Error::InvalidOptions(_))));
+    Ok(())
+}
+
+#[test]
+fn a_zip_holds_the_same_files_as_the_folder() -> Test {
+    let dir = tempfile::tempdir()?;
+    let loaded = loaded(dir.path(), 2.0, 48_000, 0.9)?;
+    let out = dir.path().join("out");
+    for only in [vec![], vec!["vocals".to_owned(), "drums".to_owned()]] {
+        let options = ExportOptions { only, midi: Midi::Also, ..Default::default() };
+        let folder = save(&loaded, &out, &options)?.folder;
+        let saved = save(&loaded, &out, &ExportOptions { zip: true, ..options })?;
+        let path = saved.zip.clone().ok_or("there's no zip")?;
+        assert!(saved.is_there() && path.parent() == Some(&out));
+        let mut zip = zip::ZipArchive::new(fs::File::open(&path)?)?;
+        let names = names_in(&folder)?;
+        assert_eq!(zip.len(), names.len());
+        for name in names {
+            let mut inside = Vec::new();
+            zip.by_name(&format!("My song/{name}"))?.read_to_end(&mut inside)?;
+            assert_eq!(inside, fs::read(folder.join(&name))?, "{name}");
+        }
+    }
+    assert_eq!(
+        names_in(&out)?,
+        ["My song", "My song (2)", "My song (2).zip", "My song.zip"],
+        "something was left behind"
+    );
+    Ok(())
+}
+
+#[test]
+fn notes_can_come_with_the_sound_or_without_it() -> Test {
+    let dir = tempfile::tempdir()?;
+    let loaded = loaded(dir.path(), 8.0, 44_100, 0.9)?;
+    let out = dir.path().join("out");
+    let both = save(&loaded, &out, &ExportOptions { midi: Midi::Also, layout: Layout::Four, ..Default::default() })?;
+    assert_eq!((both.files.len(), both.midi.len()), (4, 4));
+    assert!(both.midi.iter().take(3).all(|midi| midi.notes > 5), "{:?}", both.midi);
+    let sheet = Sheet::read(&both.folder.join("unweave.json"))?;
+    assert_eq!(sheet.stems[2].midi.as_deref(), Some("My song - Bass.mid"));
+
+    let only = vec!["bass".to_owned()];
+    let notes = save(&loaded, &out, &ExportOptions { midi: Midi::Only, only, ..Default::default() })?;
+    assert_eq!(names_in(&notes.folder)?, ["My song - Bass.mid"]);
+    assert!(fs::read(&notes.midi[0].path)?.starts_with(b"MThd"));
+    Ok(())
+}
+
+#[test]
+fn a_loop_is_cut_to_the_sample_and_still_adds_up() -> Test {
+    let dir = tempfile::tempdir()?;
+    let loaded = loaded(dir.path(), 4.0, 48_000, 0.9)?;
+    let out = dir.path().join("out");
+    let options = ExportOptions { range: Some((1.0, 2.5)), exact_sum: true, midi: Midi::Also, ..Default::default() };
+    let key = Some(Key { tonic: 9, minor: true });
+    let music = Music { bpm: Some(104.0), steady: true, beats: vec![], key };
+    let about = About { music: Some(&music), ..ABOUT };
+    let saved = export(&loaded, &about, &out, &options, &CancelToken::new(), |_| {})?;
+    assert_eq!(names_in(&out)?, ["My song (loop 0.01-0.02, 104 BPM, A minor)"]);
+    let sheet = Sheet::read(&saved.folder.join("unweave.json"))?;
+    assert_eq!(
+        (sheet.start, sheet.frames, sheet.bpm, sheet.key.as_deref()),
+        (Some(1.0), 72_000, Some(104.0), Some("A minor"))
+    );
+    let original = loaded.original()?;
+    let mut sum = vec![0f64; 72_000];
+    for file in &saved.files {
+        let sound = decode(&file.path, &CancelToken::new())?;
+        assert_eq!(sound.frames(), 72_000);
+        sum.iter_mut().zip(&sound.channels[0]).for_each(|(a, b)| *a += f64::from(*b));
+    }
+    let worst = sum.iter().zip(&original[0][48_000..]).map(|(a, b)| (a - f64::from(*b)).abs()).fold(0.0, f64::max);
+    assert!(worst < 1.0 / 8_388_608.0, "{worst}");
+    for range in [(2.0, 1.0), (50.0, 60.0)] {
+        let options = ExportOptions { range: Some(range), ..Default::default() };
+        assert!(matches!(save(&loaded, &out, &options), Err(Error::InvalidOptions(_))));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_mix_is_one_file_of_what_was_heard() -> Test {
+    let dir = tempfile::tempdir()?;
+    let loaded = loaded(dir.path(), 3.0, 48_000, 0.9)?;
+    let out = dir.path().join("out");
+    let levels = vec![("bass".to_owned(), 0.5), ("drums".to_owned(), 1.0), ("vocals".to_owned(), 0.0)];
+    let mix = Mix { levels, ..Default::default() };
+    let options = ExportOptions { mix: Some(mix.clone()), format: Format::Wav32, ..Default::default() };
+    let saved = save(&loaded, &out, &options)?;
+    assert_eq!(names_in(&out)?, ["My song (mix).wav"]);
+    let sound = decode(&saved.files[0].path, &CancelToken::new())?;
+    let (bass, drums) = (loaded.sum(&["bass"])?, loaded.sum(&["drums"])?);
+    assert_eq!(sound.frames(), loaded.frames);
+    for ((sound, bass), drums) in sound.channels[1].iter().zip(&bass[1]).zip(&drums[1]) {
+        assert!((sound - (bass * 0.5 + drums)).abs() < 1e-5);
+    }
+    let silent = ExportOptions { mix: Some(Mix::default()), ..Default::default() };
+    assert!(matches!(save(&loaded, &out, &silent), Err(Error::InvalidOptions(_))));
+
+    let levels = vec![("bass".to_owned(), 4.0), ("drums".to_owned(), 4.0)];
+    let loud = ExportOptions { mix: Some(Mix { levels, ..Default::default() }), ..Default::default() };
+    let Err(Error::WouldClip(clip)) = save(&loaded, &out, &loud) else { return Err("it didn't warn".into()) };
+    assert_eq!(clip.stem, "Your mix");
+    save(&loaded, &out, &ExportOptions { gain_db: -(clip.over_db + 0.1), ..loud })?;
+
+    let how = unweave_core::Varispeed { speed: 0.5, semitones: 2.0 };
+    let slow = ExportOptions { mix: Some(Mix { how, ..mix }), range: Some((1.0, 2.0)), ..options };
+    let slow = save(&loaded, &out, &slow);
+    if cfg!(feature = "stretch") {
+        let slow = slow?;
+        assert_eq!(slow.frames, 96_000);
+        assert!(slow.files[0].path.ends_with("My song (mix, loop 0.01-0.02, 50% speed, up 2).wav"));
+        assert!(slow.files[0].peak > 0.05);
+    } else {
+        assert!(matches!(slow, Err(Error::InvalidOptions(_))));
+    }
+    Ok(())
+}
+
+#[test]
+fn every_ending_the_picker_offers_is_a_song() -> Test {
+    let dir = tempfile::tempdir()?;
+    for ending in ["mp3", "wav", "WAVE", "flac", "m4a", "aac", "ogg", "oga"] {
+        fs::write(dir.path().join(format!("a.{ending}")), "")?;
+    }
+    fs::write(dir.path().join("a.mid"), "")?;
+    assert_eq!(find_songs(dir.path()).len(), 8);
     Ok(())
 }
 

@@ -8,6 +8,8 @@ libraries that come as binaries, are in [`licenses/`](licenses).
 | --- | --- | --- |
 | Prisjam | MIT OR Apache-2.0 | [prisjam.txt](licenses/prisjam.txt) |
 | Demucs (code) | MIT | [demucs.txt](licenses/demucs.txt), and [MODEL_LICENSES.md](MODEL_LICENSES.md) for the weights |
+| Basic Pitch (its model, inside the app) | Apache-2.0 | [basic-pitch.txt](licenses/basic-pitch.txt) |
+| Signalsmith Stretch and Linear | MIT | [signalsmith-stretch.txt](licenses/signalsmith-stretch.txt) |
 | React Bits (Threads, StatusMark) | MIT + Commons Clause | [react-bits.txt](licenses/react-bits.txt) |
 | shadcn/ui | MIT | [shadcn-ui.txt](licenses/shadcn-ui.txt) |
 | Cult UI | MIT | [cult-ui.txt](licenses/cult-ui.txt) |

@@ -76,6 +76,25 @@ impl Loaded {
         audio::resample(&sum, SAMPLE_RATE, self.sample_rate, self.frames)
     }
 
+    /// Every source at its own level, at the song's own rate and exact length.
+    pub fn mix(&self, levels: &[(String, f32)]) -> Result<Stereo> {
+        let mut sum: Stereo = [Vec::new(), Vec::new()];
+        for (name, level) in levels.iter().filter(|(_, level)| *level != 0.0) {
+            let next = self.source(name)?;
+            for (sum, next) in sum.iter_mut().zip(&next) {
+                if sum.is_empty() {
+                    sum.try_reserve_exact(next.len()).map_err(|_| Error::OutOfMemory)?;
+                    sum.resize(next.len(), 0.0);
+                }
+                sum.iter_mut().zip(next).for_each(|(a, b)| *a += b * level);
+            }
+        }
+        if sum[0].is_empty() {
+            return Err(Error::InvalidOptions("Every stem is muted, so there's nothing to save.".into()));
+        }
+        audio::resample(&sum, SAMPLE_RATE, self.sample_rate, self.frames)
+    }
+
     /// Whether every source was separated.
     pub fn is_separated(&self, sources: &[String]) -> bool {
         sources.iter().all(|name| self.source_path(name).is_file())

@@ -15,7 +15,9 @@ default = ["download"]
 # Fetching models. Without it, models can still be imported from a file.
 download = ["dep:ureq"]
 # The synced stem player. Needs ALSA headers on Linux.
-playback = ["dep:cpal"]
+playback = ["dep:cpal", "stretch"]
+# Slower, faster, higher and lower. Builds a small C++ library, so it needs a C++ compiler.
+stretch = ["dep:cc"]
 # Makes the GPU fail on purpose, to test the fallback. Never on in releases.
 fault-injection = []
 
@@ -35,8 +37,12 @@ symphonia = { version = "0.5.5", features = ["all"] }
 tempfile = "3"
 thiserror = "2"
 tracing = "0.1"
+zip = { version = "9.10", default-features = false }
 cpal = { version = "0.18", optional = true }
 ureq = { version = "3", default-features = false, features = ["native-tls"], optional = true }
+
+[build-dependencies]
+cc = { version = "1", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }

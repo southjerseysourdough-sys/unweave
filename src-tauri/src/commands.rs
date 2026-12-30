@@ -1,6 +1,7 @@
 //! What the interface can ask for. Each call that takes time runs on a blocking thread, so
 //! the window never freezes.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -9,8 +10,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, async_runtime};
 use unweave_core::player::Status;
 use unweave_core::{
-    Clip, Device, DeviceChoice, Error, Event, ExportOptions, Exported, Loaded, Model, PEAKS_PER_SECOND, QuickRequests,
-    SAMPLE_RATE, export, is_song_path, peaks, read_header, separate,
+    About, Clip, Device, DeviceChoice, Error, Event, ExportOptions, Exported, Loaded, Model, Music, PEAKS_PER_SECOND,
+    QuickRequests, SAMPLE_RATE, Varispeed, export, is_song_path, peaks, read_header, separate,
 };
 
 use crate::deck::{self, Mix};
@@ -88,6 +89,9 @@ pub async fn find_songs(app: AppHandle, paths: Vec<PathBuf>) -> Reply<Found> {
                 skipped += 1;
             }
         }
+        // A folder and a song inside it can be dropped together.
+        let mut known = HashSet::new();
+        found.retain(|path| known.insert(path.clone()));
         let songs = found.into_iter().map(|path| FoundSong {
             name: text(path.file_stem()),
             duration: read_header(&path).ok().and_then(|header| header.duration),
@@ -222,6 +226,7 @@ pub enum News {
     QuickStarted { start: f64, end: f64 },
     Quick { start: f64, end: f64, waves: Stretch },
     Settled { until: f64, fraction: f64, waves: Stretch },
+    Music(Music),
 }
 
 /// Reads a song and separates it: a bit around `at` seconds first, then all of it.
@@ -232,6 +237,7 @@ pub async fn separate_song(app: AppHandle, id: String, path: PathBuf, at: f64, o
         let quick = Arc::new(QuickRequests::starting_at(at));
         state.change_song(&id, |song| {
             song.separated = false;
+            song.music = None;
             song.exports.clear();
             song.quick = Some(quick.clone());
         });
@@ -295,7 +301,28 @@ fn separate_now(
     {
         log::warn!("the stems can't be played: {err}");
     }
+    match Music::of(&loaded, &sources, cancel) {
+        Ok(music) => {
+            state.change_song(id, |song| song.music = Some(music.clone()));
+            tell(News::Music(music));
+        }
+        Err(Error::Cancelled) => return Err(Error::Cancelled),
+        // The stems are what was asked for, and they're fine.
+        Err(err) => log::warn!("the tempo and key can't be found: {err}"),
+    }
     Ok(())
+}
+
+/// Counts a song's beats twice or half as fast.
+#[tauri::command]
+pub fn retime(state: State<'_, AppState>, id: String, faster: bool) -> Option<Music> {
+    let music = state.song(&id).music?;
+    let music = if faster { music.doubled() } else { music.halved() };
+    state.change_song(&id, |song| {
+        song.music = Some(music.clone());
+        song.exports.clear(); // They say the old tempo.
+    });
+    Some(music)
 }
 
 fn give_whole(state: &AppState, id: &str, loaded: &Loaded, sources: &[String]) -> unweave_core::Result<()> {
@@ -340,9 +367,7 @@ pub async fn export_song(
     blocking(app, move |state| {
         let job = state.begin(&format!("export {id}"));
         let song = state.song(&id);
-        let earlier = song.exports.iter().find(|(o, d, saved)| {
-            *o == options && *d == destination && saved.files.iter().all(|file| file.path.is_file())
-        });
+        let earlier = song.exports.iter().find(|(o, d, saved)| *o == options && *d == destination && saved.is_there());
         if let Some((_, _, saved)) = earlier.filter(|_| reuse) {
             return Ok(saved.clone());
         }
@@ -352,7 +377,8 @@ pub async fn export_song(
             return Err(Error::InvalidOptions("This song isn't separated yet.".into()));
         }
         let (name, file) = (text(path.file_stem()), text(path.file_name()));
-        let saved = export(&loaded, &name, &file, &model.id, &destination, &options, job.token(), |fraction| {
+        let about = About { name: &name, file: &file, model: &model.id, music: song.music.as_ref() };
+        let saved = export(&loaded, &about, &destination, &options, job.token(), |fraction| {
             let _ = on_fraction.send(fraction);
         })?;
         state.change_song(&id, |song| {
@@ -407,6 +433,12 @@ pub fn deck_loop(state: State<'_, AppState>, range: Option<(f64, f64)>) {
 #[tauri::command]
 pub fn deck_mix(state: State<'_, AppState>, mix: Mix) {
     state.deck.set_mix(mix);
+}
+
+/// Slower, faster, higher or lower. Only what's heard, never the stems.
+#[tauri::command]
+pub fn deck_varispeed(state: State<'_, AppState>, how: Varispeed) {
+    state.deck.with(|player| player.set_varispeed(how));
 }
 
 #[tauri::command]

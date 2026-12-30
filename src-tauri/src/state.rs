@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use unweave_core::{
-    CancelToken, DeviceChoice, Error, ExportOptions, Exported, Loaded, Manifest, Model, QuickRequests, Result,
+    CancelToken, DeviceChoice, Error, ExportOptions, Exported, Loaded, Manifest, Model, Music, QuickRequests, Result,
     Separator,
 };
 
@@ -19,6 +19,8 @@ use crate::deck::{Deck, Part};
 pub struct Song {
     pub loaded: Option<Loaded>,
     pub separated: bool,
+    /// Its tempo and key, once it's separated.
+    pub music: Option<Music>,
     /// While it's being separated: where to look first.
     pub quick: Option<Arc<QuickRequests>>,
     /// The last Quick Listen, for when another song was playing as it came.

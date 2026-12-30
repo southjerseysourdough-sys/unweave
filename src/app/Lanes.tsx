@@ -7,7 +7,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTime, gainText } from "@/lib/display";
 import { t } from "@/lib/i18n";
-import { audible, control, onPosition, setLoop, usePlayer } from "@/lib/player";
+import { audible, control, onBeats, onPosition, setLoop, usePlayer } from "@/lib/player";
 import { useSettings } from "@/lib/settings";
 import { goTo, type Song } from "@/lib/songs";
 import { LANES, type Lane, threadColor } from "@/lib/stems";
@@ -136,7 +136,11 @@ const percent = (value: number) => `${value * 100}%`;
 function Ruler({ width, box }: { width: number; box: RefObject<HTMLDivElement | null> }) {
   const view = useTimeline((s) => s.view);
   const duration = usePlayer((s) => s.duration);
+  const beats = usePlayer((s) => s.beats);
   const step = tickStep(view.span, width);
+  // Only when they're far enough apart to aim at.
+  const inView = beats.filter((at) => at >= view.start && at <= view.start + view.span);
+  const marks = inView.length > 1 && width / inView.length > 9 ? inView : [];
   const ticks = [];
   for (let i = Math.ceil(view.start / step); i * step <= view.start + view.span; i++) ticks.push(i * step);
 
@@ -152,18 +156,18 @@ function Ruler({ width, box }: { width: number; box: RefObject<HTMLDivElement | 
     const from = secondsAt(event.clientX);
     const pressed = event.clientX;
     let dragged = false;
-    const range = (x: number) => {
-      const to = secondsAt(x);
-      return { start: Math.min(from, to), end: Math.max(from, to), on: true };
+    const range = (e: globalThis.PointerEvent) => {
+      const to = secondsAt(e.clientX);
+      return onBeats({ start: Math.min(from, to), end: Math.max(from, to), on: true }, e.altKey);
     };
     const move = (e: globalThis.PointerEvent) => {
       if (Math.abs(e.clientX - pressed) > 4) dragged = true;
-      if (dragged) setLoop(range(e.clientX), false);
+      if (dragged) setLoop(range(e), false);
     };
     const up = (e: globalThis.PointerEvent) => {
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
-      const loop = range(e.clientX);
+      const loop = range(e);
       if (!dragged) goTo(from);
       else if (loop.end - loop.start < 0.1) setLoop(null);
       else {
@@ -179,8 +183,16 @@ function Ruler({ width, box }: { width: number; box: RefObject<HTMLDivElement | 
       className="relative cursor-text border-b select-none"
       onPointerDown={onPointerDown}
       style={{ height: RULER }}
-      title={t("player.loopHint")}
+      title={t(beats.length > 0 ? "player.loopBeats" : "player.loopHint")}
     >
+      {marks.map((at) => (
+        <span
+          aria-hidden
+          className="absolute bottom-0 h-[5px] w-px bg-muted-foreground/70"
+          key={`beat ${at}`}
+          style={{ left: percent((at - view.start) / view.span) }}
+        />
+      ))}
       {ticks.map((at) => (
         <span
           className="absolute top-0 h-full border-l border-input/40 pt-1.5 pl-1.5 font-mono text-[10.5px] leading-none text-muted-foreground"

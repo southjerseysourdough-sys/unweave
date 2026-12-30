@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatTime } from "@/lib/display";
 import { t } from "@/lib/i18n";
 import {
+  firstOf,
   cancelSong,
   clearFinished,
   isBusy,
@@ -77,7 +78,7 @@ function Row({ song, selected }: { song: Song; selected: boolean }) {
         {song.saved ? (
           <IconButton
             label={t("list.show")}
-            onClick={() => void show(song.saved?.files[0]?.path ?? "")}
+            onClick={() => song.saved && void show(firstOf(song.saved))}
             size="icon-xs"
           >
             <FolderOpen />

@@ -15,7 +15,8 @@ Nothing here is promised. If one matters to you, say so in its issue, or take it
 
 - Trimming AAC's encoder padding, so M4A stems start at the first real sample
 - Choosing between several models in the app
-- Tempo and key in `unweave.json`
+- Toms and cymbals in drum MIDI, with a model whose license allows it
+- Tempo changes in MIDI files, for songs that speed up or slow down
 - A code-signed installer
 - Loading a folder of stems back in
 
@@ -23,4 +24,4 @@ Nothing here is promised. If one matters to you, say so in its issue, or take it
 
 - Downloading from YouTube or streaming services
 - Accounts, telemetry or uploads
-- Tabs, chords and practice tools. [Prisjam](https://github.com/beyond009/prisjam) does those well.
+- Tabs, chords and amps. [Prisjam](https://github.com/beyond009/prisjam) does those well.
