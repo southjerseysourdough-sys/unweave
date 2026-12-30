@@ -39,7 +39,7 @@ Drafts, ready to paste into GitHub. Nothing has been posted.
 
 **Labels:** help wanted, macos
 
-**Context.** The code is written to run on macOS and CI compiles it, but nobody has used it there. CoreML has never been tried.
+**Context.** The code is written with macOS in mind, but the app doesn't build there yet, and CI doesn't check it. Linking stops at `___isPlatformVersionAtLeast`, which ONNX Runtime's CoreML code needs. The tests did pass on a Mac. CoreML has never been tried.
 
 **Files**
 
@@ -52,6 +52,7 @@ Drafts, ready to paste into GitHub. Nothing has been posted.
 - [ ] A song separates on Apple silicon, and the app names the device it used
 - [ ] Stems match the CPU's: run the tests that need the model
 - [ ] Drag out works into Logic or GarageBand
+- [ ] macOS is back in `.github/workflows/ci.yml`
 - [ ] The status table says what was tested, and on which Mac
 
 ## 4. Package for Linux: test the AppImage and .deb

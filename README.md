@@ -87,7 +87,7 @@ Demucs' larger models can sound better than the one here, and some paid services
 | --- | --- |
 | Windows 11, x64, NVIDIA graphics card | Built and tested |
 | Windows with an AMD or Intel graphics card | **Not tested.** It should work, and falls back to the processor if it doesn't. |
-| macOS on Apple silicon | **Not tested by a person** |
+| macOS | **Doesn't build yet** |
 | Linux, x64 (processor only) | **Not tested by a person** |
 
 ### Known limits
