@@ -1,0 +1,46 @@
+[package]
+name = "unweave"
+description = "Pull any song apart."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# Named apart from the binary, because the two clash on Windows otherwise.
+name = "unweave_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+# Not "unweave", which is the command line's.
+name = "unweave-app"
+path = "src/main.rs"
+
+[features]
+# Lets UNWEAVE_FAIL_GPU break the graphics card on purpose. For testing only.
+fault-injection = ["unweave-core/fault-injection"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+unweave-core = { workspace = true, features = ["playback"] }
+log = "0.4"
+rayon = "1.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-drag = "2"
+tauri-plugin-log = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-store = "2"
+tauri-plugin-window-state = "2"
+# Sends the core crate's messages to the log plugin.
+tracing = { version = "0.1", features = ["log"] }
+
+[lints]
+workspace = true

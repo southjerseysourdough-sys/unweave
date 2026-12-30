@@ -1,0 +1,230 @@
+// Settings, keyboard shortcuts, and the questions the app asks.
+import { FolderOpen, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { backend, type DeviceChoice } from "@/lib/backend";
+import { roundUp } from "@/lib/display";
+import { languages, t } from "@/lib/i18n";
+import { saveFolder, useSettings } from "@/lib/settings";
+import { isBusy, isRunning, modelSize, removeModel, save, useSongs } from "@/lib/songs";
+import { Keys } from "./IconButton";
+import { MOD, pickSaveFolder } from "./picking";
+
+type Props = { open: boolean; onOpenChange: (open: boolean) => void };
+
+function Setting({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className="flex items-center justify-between gap-6 border-b py-3.5 last:border-b-0">
+      <label className="min-w-0" htmlFor={id}>
+        {label}
+        {hint ? <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{hint}</span> : null}
+      </label>
+      {children(id)}
+    </div>
+  );
+}
+
+export function Settings({ open, onOpenChange }: Props) {
+  const { device, autoSave, autoPlay, language, change } = useSettings();
+  const model = useSongs((s) => s.model);
+  const busy = useSongs((s) => s.songs.some(isRunning));
+  const devices: DeviceChoice[] = ["auto", "gpu", "cpu"];
+  const names = new Map([["auto", t("settings.languageAuto")], ...languages.map((l) => [l.code, l.name] as const)]);
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent className="gap-2 p-6 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl font-semibold tracking-[-0.02em]">{t("settings.title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("settings.title")}</DialogDescription>
+        </DialogHeader>
+        <div>
+          <Setting hint={t("settings.deviceHint")} label={t("settings.device")}>
+            {(id) => (
+              <Select onValueChange={(v) => change({ device: v as DeviceChoice })} value={device}>
+                <SelectTrigger className="w-56 shrink-0" id={id}>
+                  <SelectValue>{t(`settings.${device}`)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {devices.map((choice) => (
+                    <SelectItem key={choice} value={choice}>
+                      {t(`settings.${choice}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Setting>
+          <Setting label={t("settings.autoPlay")}>
+            {(id) => <Switch checked={autoPlay} id={id} onCheckedChange={(on) => change({ autoPlay: on })} />}
+          </Setting>
+          <Setting hint={t("settings.autoSaveHint")} label={t("settings.autoSave")}>
+            {(id) => <Switch checked={autoSave} id={id} onCheckedChange={(on) => change({ autoSave: on })} />}
+          </Setting>
+          <Setting hint={<span className="block truncate font-mono text-[11px]">{saveFolder()}</span>} label={t("settings.folder")}>
+            {(id) => (
+              <Button className="shrink-0" id={id} onClick={() => void pickSaveFolder()} variant="outline">
+                <FolderOpen /> {t("settings.change")}
+              </Button>
+            )}
+          </Setting>
+          {languages.length > 1 ? (
+            <Setting label={t("settings.language")}>
+              {(id) => (
+                <Select onValueChange={(v) => change({ language: String(v) })} value={language}>
+                  <SelectTrigger className="w-56 shrink-0" id={id}>
+                    <SelectValue>{names.get(language) ?? language}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[...names].map(([code, name]) => (
+                      <SelectItem key={code} value={code}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Setting>
+          ) : null}
+          <Setting
+            hint={model?.installed ? t("settings.modelReady", { size: modelSize(model) }) : t("settings.modelMissing")}
+            label={t("settings.model")}
+          >
+            {(id) =>
+              model?.installed ? (
+                <Button className="shrink-0" disabled={busy} id={id} onClick={() => void removeModel()} variant="outline">
+                  <Trash2 /> {t("settings.modelRemove")}
+                </Button>
+              ) : null
+            }
+          </Setting>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const SHORTCUTS: [string, string[]][] = [
+  ["keys.play", ["Space"]],
+  ["keys.compare", ["C"]],
+  ["keys.solo", ["1–6"]],
+  ["keys.muteStem", ["Shift+1–6"]],
+  ["keys.skip", ["←", "→"]],
+  ["keys.loop", ["L"]],
+  ["keys.loopEdges", ["I", "O"]],
+  ["keys.zoom", ["+", "−", "0"]],
+  ["keys.add", [`${MOD}O`]],
+  ["keys.save", [`${MOD}S`]],
+];
+
+export function Shortcuts({ open, onOpenChange }: Props) {
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent className="p-6">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl font-semibold tracking-[-0.02em]">{t("keys.title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("keys.title")}</DialogDescription>
+        </DialogHeader>
+        <dl>
+          {SHORTCUTS.map(([label, keys]) => (
+            <div className="flex items-center justify-between border-b py-2 last:border-b-0" key={label}>
+              <dt>{t(label)}</dt>
+              <dd className="flex gap-1">
+                {keys.map((key) => (
+                  <Keys key={key}>{key}</Keys>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Levels are never changed, and peaks never cut, without asking here first. */
+export function Clipping() {
+  const clipping = useSongs((s) => s.clipping);
+  // Kept while the dialog fades out.
+  const [shown, setShown] = useState(clipping);
+  useEffect(() => {
+    if (clipping) setShown(clipping);
+  }, [clipping]);
+  const close = () => useSongs.setState({ clipping: null });
+  if (!shown) return null;
+  const { id, options, clip } = shown;
+  const over = roundUp(clip.overDb);
+  const choices = [
+    { name: "float", change: { format: "wav32" as const } },
+    { name: "lower", change: { gainDb: options.gainDb - over } },
+    { name: "cut", change: { allowClipping: true } },
+  ];
+  const values = { stem: clip.stem, format: t(`format.${options.format}`), over };
+  return (
+    <Dialog onOpenChange={(open) => !open && close()} open={clipping !== null}>
+      <DialogContent className="p-6 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="pr-6 font-display text-xl leading-6 font-semibold tracking-[-0.02em]">{t("clip.title", values)}</DialogTitle>
+          <DialogDescription className="leading-relaxed">{t("clip.body", values)}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-2">
+          {choices.map(({ name, change }) => (
+            <Button
+              className="h-auto flex-col items-start gap-0.5 rounded-lg px-4 py-3 text-left whitespace-normal"
+              key={name}
+              onClick={() => {
+                close();
+                void save(id, { ...options, ...change });
+              }}
+              variant="outline"
+            >
+              {t(`clip.${name}`, values)}
+              <span className="text-xs font-normal text-muted-foreground">{t(`clip.${name}Hint`)}</span>
+            </Button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Asks before closing the window while songs are still being separated. From Unreel. */
+export function QuitPrompt() {
+  const [open, setOpen] = useState(false);
+  const left = useSongs((s) => s.songs.filter(isBusy).length);
+  useEffect(() => {
+    const stop = backend.onClose((stay) => {
+      if (useSongs.getState().songs.some(isRunning)) {
+        stay();
+        setOpen(true);
+      }
+    });
+    return () => void stop.then((off) => off());
+  }, []);
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{t("quit.title")}</DialogTitle>
+          <DialogDescription>{left > 0 ? t("quit.body", { count: left }) : t("quit.safe")}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button onClick={() => setOpen(false)} variant="outline">
+            {t("quit.stay")}
+          </Button>
+          <Button onClick={() => void backend.quit()}>{t("quit.leave")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

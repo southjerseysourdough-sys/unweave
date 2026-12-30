@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "htdemucs_6s",
+      "title": "Six stem model",
+      "purpose": "Vocals, drums, bass, guitar, piano and everything else.",
+      "author": "Simon Rouard, Francisco Massa and Alexandre Défossez, Meta AI (Hybrid Transformer Demucs)",
+      "source": "https://github.com/facebookresearch/demucs",
+      "conversion": "ONNX conversion by the Prisjam project, weights unchanged",
+      "license": "Unclear. The Demucs code is MIT, but its author has said the trained weights are not, and are for personal and research use.",
+      "licenseUrl": "https://github.com/facebookresearch/demucs/issues/327",
+      "default": true,
+      "weakest": "piano",
+      "file": {
+        "name": "htdemucs_6s.onnx",
+        "size": 114560280,
+        "sha256": "b13dad380d00f8c86de7ea48eb8e97cf1b37b3d5096c1ad2a61dcb4a876722b5",
+        "url": "https://huggingface.co/d0d0d9/prisjam-models/resolve/14b8f423144594e62d1a6c422321a8775f1b3db1/htdemucs_6s.onnx"
+      },
+      "network": {
+        "sources": ["drums", "bass", "other", "vocals", "guitar", "piano"],
+        "sampleRate": 44100,
+        "segment": 343980,
+        "fft": 4096,
+        "hop": 1024,
+        "bins": 2048,
+        "steps": 336
+      }
+    }
+  ]
+}

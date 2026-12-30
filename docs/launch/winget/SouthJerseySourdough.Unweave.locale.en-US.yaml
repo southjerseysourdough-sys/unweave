@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: SouthJerseySourdough.Unweave
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: Unweave contributors
+PublisherUrl: https://github.com/southjerseysourdough-sys
+PackageName: Unweave
+PackageUrl: https://github.com/southjerseysourdough-sys/unweave
+License: MIT OR Apache-2.0, with a React Bits exception (MIT + Commons Clause)
+LicenseUrl: https://github.com/southjerseysourdough-sys/unweave/blob/main/THIRD_PARTY_LICENSES.md
+ShortDescription: Pull any song apart. Separates songs into stems on your own computer.
+Tags:
+  - audio
+  - demucs
+  - music
+  - stems
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

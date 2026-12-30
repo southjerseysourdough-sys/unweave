@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: SouthJerseySourdough.Unweave
+PackageVersion: 1.0.0
+InstallerLocale: en-US
+InstallerType: nullsoft
+Scope: user
+MinimumOSVersion: 10.0.17763.0
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/southjerseysourdough-sys/unweave/releases/download/v1.0.0/Unweave_1.0.0_x64-setup.exe
+    # Replace with the hash of the published installer.
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.10.0

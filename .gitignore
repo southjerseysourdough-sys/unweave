@@ -1,0 +1,18 @@
+target
+node_modules
+dist
+*.local
+*.log
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Written by the build
+src-tauri/gen/schemas
+src-tauri/dlls
+
+# Models are downloaded, never committed
+*.onnx
+*.part
+.claude/

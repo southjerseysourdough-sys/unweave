@@ -1,0 +1,36 @@
+name: Something is wrong
+description: It crashed, sounds wrong, or didn't do what it said
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Unweave version
+      description: It's in About and licenses.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and graphics card
+      placeholder: Windows 11, RTX 3060
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: What did it run on?
+      description: It says so at the top of the window.
+      options: [Graphics card, Processor, It never got that far]
+  - type: input
+    id: song
+    attributes:
+      label: The file's kind and length
+      description: Such as MP3, 4 minutes. Please don't attach commercial songs.

@@ -1,0 +1,48 @@
+[package]
+name = "unweave-core"
+description = "Separate a song into stems on your own computer: decode, HTDemucs, export."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["audio", "stems", "demucs", "separation", "music"]
+categories = ["multimedia::audio"]
+
+[features]
+default = ["download"]
+# Fetching models. Without it, models can still be imported from a file.
+download = ["dep:ureq"]
+# The synced stem player. Needs ALSA headers on Linux.
+playback = ["dep:cpal"]
+# Makes the GPU fail on purpose, to test the fallback. Never on in releases.
+fault-injection = []
+
+[dependencies]
+flacenc = "0.5"
+fs4 = "1.1"
+hound = "3.5"
+# api-21 on purpose: see src/device.rs.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-21"] }
+rayon = "1.12"
+realfft = "3.5"
+rubato = "5.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+symphonia = { version = "0.5.5", features = ["all"] }
+tempfile = "3"
+thiserror = "2"
+tracing = "0.1"
+cpal = { version = "0.18", optional = true }
+ureq = { version = "3", default-features = false, features = ["native-tls"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
+
+[lints]
+workspace = true

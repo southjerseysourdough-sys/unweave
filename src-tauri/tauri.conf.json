@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Unweave",
+  "mainBinaryName": "unweave-app",
+  "version": "../package.json",
+  "identifier": "app.unweave.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Unweave",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 640,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#110506"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
+        "img-src": "'self' data: blob:",
+        "connect-src": "ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "frame-src": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "app", "deb", "appimage"],
+    "category": "Music",
+    "copyright": "Copyright (c) 2026 Unweave contributors",
+    "license": "MIT OR Apache-2.0",
+    "licenseFile": "../LICENSE-MIT",
+    "shortDescription": "Pull any song apart.",
+    "longDescription": "Unweave separates songs into stems on your own computer. Nothing is uploaded.",
+    "resources": {
+      "../licenses/*": "licenses/",
+      "../LICENSE-MIT": "licenses/unweave-MIT.txt",
+      "../LICENSE-APACHE": "licenses/unweave-Apache-2.0.txt",
+      "../DISCLAIMER.md": "licenses/DISCLAIMER.md",
+      "../MODEL_LICENSES.md": "licenses/MODEL_LICENSES.md",
+      "../THIRD_PARTY_LICENSES.md": "licenses/THIRD_PARTY_LICENSES.md"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    },
+    "macOS": { "minimumSystemVersion": "13.3" }
+  }
+}

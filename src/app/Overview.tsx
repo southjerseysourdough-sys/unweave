@@ -1,0 +1,123 @@
+// The whole song in one strip, drawn by wavesurfer.js from peaks that Rust worked out.
+// It never plays anything. The Rust player is the only clock.
+import { useEffect, useRef } from "react";
+import WaveSurfer from "wavesurfer.js";
+import RegionsPlugin, { type Region } from "wavesurfer.js/plugins/regions";
+import { t } from "@/lib/i18n";
+import { onPosition, setLoop, usePlayer } from "@/lib/player";
+import { goTo, isRunning, type Song } from "@/lib/songs";
+import { useTimeline } from "@/lib/timeline";
+import { isZoomed } from "@/lib/view";
+
+const REGION = "rgba(241, 236, 238, 0.13)";
+
+export function Overview({ song }: { song: Song }) {
+  const box = useRef<HTMLDivElement>(null);
+  const cursor = useRef<HTMLDivElement>(null);
+  const loop = usePlayer((s) => s.loop);
+  const view = useTimeline((s) => s.view);
+  const shown = useRef<{ regions: ReturnType<typeof RegionsPlugin.create>; region: Region | null } | null>(null);
+  const { waves, duration } = song;
+
+  useEffect(() => {
+    if (!box.current || !waves || !duration) return;
+    const regions = RegionsPlugin.create();
+    const style = getComputedStyle(box.current);
+    const color = style.getPropertyValue("--muted-foreground").trim();
+    const surfer = WaveSurfer.create({
+      container: box.current,
+      height: 44,
+      peaks: [Float32Array.from(waves.original, (v) => v / 255)],
+      duration,
+      waveColor: color,
+      progressColor: color,
+      cursorWidth: 0,
+      barWidth: 2,
+      barGap: 1,
+      barRadius: 2,
+      plugins: [regions],
+    });
+    shown.current = { regions, region: null };
+    surfer.on("click", (x) => goTo(x * duration));
+    regions.enableDragSelection({ color: REGION });
+    const changed = (region: Region) => {
+      const { loop: now } = usePlayer.getState();
+      if (now && Math.abs(now.start - region.start) < 0.001 && Math.abs(now.end - region.end) < 0.001) return;
+      if (region.end - region.start < 0.1) return region.remove();
+      setLoop({ start: region.start, end: region.end, on: true });
+    };
+    regions.on("region-created", (region) => {
+      const known = shown.current;
+      if (!known || known.region === region) return;
+      known.region?.remove();
+      known.region = region;
+      changed(region);
+    });
+    regions.on("region-updated", changed);
+    return () => {
+      shown.current = null;
+      surfer.destroy();
+    };
+  }, [waves, duration]);
+
+  // The loop can also change on the ruler, or from the keyboard.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new song has a new strip
+  useEffect(() => {
+    const known = shown.current;
+    if (!known) return;
+    if (!loop) {
+      known.region?.remove();
+      known.region = null;
+    } else {
+      const { region } = known;
+      const options = { start: loop.start, end: loop.end, color: loop.on ? REGION : "rgba(241, 236, 238, 0.04)" };
+      if (region) region.setOptions(options);
+      else {
+        // `region-created` fires inside this call, so it's told which one to expect.
+        const added = known.regions.addRegion({ ...options, drag: true, resize: true });
+        known.region = added;
+      }
+    }
+  }, [loop, waves, duration]);
+
+  useEffect(
+    () =>
+      onPosition((seconds) => {
+        if (cursor.current && duration) cursor.current.style.left = `${(seconds / duration) * 100}%`;
+      }),
+    [duration],
+  );
+
+  const part = (from: number, to: number) => ({
+    left: `${(from / (duration ?? 1)) * 100}%`,
+    width: `${((to - from) / (duration ?? 1)) * 100}%`,
+  });
+  return (
+    <div className="border-b px-4 pt-2 pb-2.5">
+      <div className="overview relative" title={t("player.overview")}>
+        <div className="h-11" ref={box} />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-px bg-foreground" ref={cursor} />
+        {duration && isZoomed(view, duration) ? (
+          <div
+            className="pointer-events-none absolute -inset-y-1 rounded-md border border-foreground/60"
+            style={part(view.start, view.start + view.span)}
+          />
+        ) : null}
+        {duration && isRunning(song) ? (
+          <div className="absolute inset-x-0 -bottom-1.5 h-[3px] overflow-hidden rounded-full bg-secondary">
+            {song.quick ? (
+              <div
+                className="absolute inset-y-0 bg-muted-foreground"
+                style={part(song.quick.start, song.quick.end)}
+              />
+            ) : null}
+            <div
+              className="absolute inset-y-0 rounded-full bg-foreground transition-[width] duration-500"
+              style={part(0, song.until)}
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
