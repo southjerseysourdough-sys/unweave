@@ -128,7 +128,7 @@ export default function App() {
         <About {...opens("about")} />
         <Clipping />
         <QuitPrompt />
-        <Toaster offset={{ bottom: 80, right: 16 }} position="bottom-right" />
+        <Toaster offset={{ bottom: 16, right: 16 }} position="bottom-right" />
       </TooltipProvider>
     </MotionConfig>
   );

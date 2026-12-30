@@ -1,7 +1,7 @@
 // The lanes: controls on the left, waveforms on the right, one ruler and one playhead.
 // Dragging the ruler to loop, wheel zoom and following the playhead come from Prisjam's
 // Lanes.tsx (MIT OR Apache-2.0), commit 997636c.
-import { GripVertical, Loader2 } from "lucide-react";
+import { GripVertical, Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -9,12 +9,13 @@ import { formatTime, gainText } from "@/lib/display";
 import { t } from "@/lib/i18n";
 import { audible, control, onBeats, onPosition, setLoop, usePlayer } from "@/lib/player";
 import { useSettings } from "@/lib/settings";
-import { goTo, type Song } from "@/lib/songs";
+import { goTo, type Song, stopAt } from "@/lib/songs";
 import { LANES, type Lane, threadColor } from "@/lib/stems";
-import { follow, pan, useTimeline, zoom } from "@/lib/timeline";
+import { fitAll, follow, pan, useTimeline, zoom } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
-import { tickStep } from "@/lib/view";
+import { isZoomed, tickStep } from "@/lib/view";
 import { useDragOut } from "./dragOut";
+import { IconButton } from "./IconButton";
 import { StemIcon } from "./StemIcon";
 import { Wave } from "./Wave";
 
@@ -127,6 +128,25 @@ function Controls({ lane, number, song, heard }: { lane: Lane; number: number; s
           {gainText(gain)}
         </span>
       </div>
+    </div>
+  );
+}
+
+/** In the corner beside the ruler, because that's what it changes. */
+function Zoom() {
+  const duration = usePlayer((s) => s.duration);
+  const zoomed = useTimeline((s) => isZoomed(s.view, duration));
+  return (
+    <div className="flex shrink-0 items-center justify-end gap-1 border-b pr-3" style={{ height: RULER }}>
+      <IconButton disabled={!zoomed} keys="−" label={t("player.zoomOut")} onClick={() => zoom(1.6)} size="icon-xs">
+        <ZoomOut />
+      </IconButton>
+      <IconButton keys="+" label={t("player.zoomIn")} onClick={() => zoom(1 / 1.6)} size="icon-xs">
+        <ZoomIn />
+      </IconButton>
+      <IconButton disabled={!zoomed} keys="0" label={t("player.fit")} onClick={fitAll} size="icon-xs">
+        <Maximize2 />
+      </IconButton>
     </div>
   );
 }
@@ -259,7 +279,8 @@ export function Lanes({ song, box }: { song: Song; box: RefObject<HTMLDivElement
   const { waves } = song;
   return (
     <section aria-label={t("lane.lanes")} className="flex min-h-0 flex-1">
-      <div className="flex shrink-0 flex-col border-r" style={{ paddingTop: RULER }}>
+      <div className="flex shrink-0 flex-col border-r">
+        <Zoom />
         {lanes.map((lane, i) => (
           <div className="flex min-h-0 flex-1 border-b border-border/60 last:border-b-0" key={lane.id}>
             <Controls
@@ -279,7 +300,7 @@ export function Lanes({ song, box }: { song: Song; box: RefObject<HTMLDivElement
           className="flex min-h-0 flex-1 flex-col"
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
-            goTo(view.start + ((event.clientX - rect.left) / rect.width) * view.span);
+            stopAt(view.start + ((event.clientX - rect.left) / rect.width) * view.span);
           }}
         >
           {lanes.map((lane) => (

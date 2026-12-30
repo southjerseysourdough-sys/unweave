@@ -133,12 +133,16 @@ function setPlaying(playing: boolean) {
 /* Playing */
 
 let opening = 0;
+/** Someone stopped it themself, so nothing else may start it again. */
+let stopped = false;
+export const wasStopped = () => stopped;
 
 /** Loads a song that has been read. Stems join in as they're found. A song that was open before
  * comes back the way it was left. */
 export async function open(song: string, duration: number, from = 0) {
   const turn = ++opening;
   asked++;
+  stopped = false;
   const same = get().song === song;
   if (!same) remember();
   setPlaying(false);
@@ -183,6 +187,7 @@ export async function play() {
     if (get().silent || get().song !== song) return;
   }
   asked++;
+  stopped = false;
   if (now() >= get().duration - 0.01) hold(0);
   await backend.deckPlay();
   setPlaying(true);
@@ -190,6 +195,7 @@ export async function play() {
 
 export async function pause() {
   asked++;
+  stopped = true;
   setPlaying(false);
   emit(now());
   await backend.deckPause();
@@ -203,6 +209,12 @@ export async function seek(seconds: number) {
   hold(to);
   emit(to);
   await backend.deckSeek(to);
+}
+
+/** Stops, and goes back to the start. */
+export async function stop() {
+  await pause();
+  await seek(0);
 }
 
 export const skip = (seconds: number) => seek(now() + seconds);

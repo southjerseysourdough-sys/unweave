@@ -295,7 +295,7 @@ function playQuick(id: string, start: number, end: number) {
   if (song !== id) return;
   // A loop someone made themself is left alone.
   if (!loop || holding) player.setLoop({ start, end, on: true }, true, true);
-  if (!useSettings.getState().autoPlay && !playing) return;
+  if (!playing && (player.wasStopped() || !useSettings.getState().autoPlay)) return;
   const at = player.now();
   if (at < start || at >= end) void player.seek(start);
   if (!playing) void player.play();
@@ -310,6 +310,12 @@ export function goTo(seconds: number) {
   if (quick && seconds >= quick.start && seconds < quick.end) return;
   if (player.usePlayer.getState().holding) player.setLoop(null);
   void backend.quickAt(song.id, seconds);
+}
+
+/** Goes to a place and waits there, for a click on the stems. */
+export function stopAt(seconds: number) {
+  if (player.usePlayer.getState().playing) void player.pause();
+  goTo(seconds);
 }
 
 export function cancelSong(id: string) {

@@ -10,7 +10,6 @@ import { isRunning, retry, type Song, useSelected, useSongs } from "@/lib/songs"
 import { LANES, SOURCES, threadColor } from "@/lib/stems";
 import { useTimeline } from "@/lib/timeline";
 import Unravel from "@/vendor/react-bits/Unravel";
-import { Dock } from "./Dock";
 import { Empty } from "./Empty";
 import { Header } from "./Header";
 import { CONTROLS, Lanes, RULER } from "./Lanes";
@@ -18,6 +17,7 @@ import { ModelCard } from "./ModelCard";
 import { panel, quick } from "./motion";
 import { Overview } from "./Overview";
 import { Status } from "./Status";
+import { Transport } from "./Transport";
 
 /** What to say when a song has no lanes to show. */
 function Message({ song }: { song: Song }) {
@@ -120,9 +120,9 @@ export function Stage({ dragging }: { dragging: boolean }) {
           key={song.id}
           transition={panel}
         >
+          <Transport />
           <Overview song={song} />
           <Lanes box={laneBox} song={song} />
-          <Dock />
         </motion.div>
       ) : null}
       <AnimatePresence>

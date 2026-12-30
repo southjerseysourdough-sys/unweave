@@ -58,7 +58,7 @@ export function Speed() {
         <Gauge className="max-[1060px]:hidden" /> {plain ? t("vary.short") : short}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="end" className="isolate z-40" side="top" sideOffset={12}>
+        <Popover.Positioner align="end" className="isolate z-40" side="bottom" sideOffset={12}>
           <Popover.Popup
             className="flex w-80 origin-(--transform-origin) flex-col gap-5 rounded-xl border bg-popover p-4 shadow-xl outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
             data-keys

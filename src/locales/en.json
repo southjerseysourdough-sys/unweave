@@ -146,6 +146,7 @@
 
   "player.play": "Play",
   "player.pause": "Pause",
+  "player.stopHint": "Stop, and go back to the start",
   "player.start": "Back to the start",
   "player.loop": "Loop",
   "player.loopHint": "Drag across the ruler to choose a section",
