@@ -13,8 +13,6 @@ Built on [Prisjam](https://github.com/beyond009/prisjam)'s audio engine and Meta
 
 [**Get Unweave for Windows**](https://github.com/southjerseysourdough-sys/unweave/releases/latest) (Windows 10 or 11, 64-bit)
 
-The first release isn't out yet. Until it is, you can [build it](#build-it).
-
 The installer isn't code signed, so Windows SmartScreen may warn about it. The first song needs a one-time 115 MB download, which Unweave
 asks about first. After that it works offline.
 
