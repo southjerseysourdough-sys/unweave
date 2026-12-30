@@ -138,6 +138,8 @@ pub struct ModelStatus {
     #[serde(flatten)]
     model: Model,
     installed: bool,
+    /// It came with the app, so there's nothing to download or remove.
+    built_in: bool,
     /// Bytes of an unfinished download.
     have: u64,
     folder: PathBuf,
@@ -151,7 +153,8 @@ pub async fn model_status(app: AppHandle) -> Reply<ModelStatus> {
         let model = AppState::model()?;
         Ok(ModelStatus {
             model: model.clone(),
-            installed: model.is_installed(&state.models),
+            installed: model.find_in(&[&state.shipped, &state.models]).is_some(),
+            built_in: model.is_installed(&state.shipped),
             have: model.partly_downloaded(&state.models),
             folder: state.models.clone(),
         })

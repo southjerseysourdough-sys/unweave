@@ -1,5 +1,7 @@
 // Builds the installer for this system: npm run bundle
+// With the stem model inside, so that nothing is downloaded: npm run bundle -- --with-model
 import { execFileSync, execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,5 +36,28 @@ if (process.platform === "win32") {
     fs.copyFileSync(path.join(path.dirname(newest), name), path.join(dlls, name));
   }
 }
-const config = process.platform === "win32" ? " --config src-tauri/tauri.bundle.windows.json" : "";
+let config = process.platform === "win32" ? " --config src-tauri/tauri.bundle.windows.json" : "";
+if (process.argv.includes("--with-model")) {
+  // Not for a public release: MODEL_LICENSES.md says why.
+  const { models } = JSON.parse(fs.readFileSync(path.join(root, "crates/unweave-core/src/models.json"), "utf8"));
+  const { file } = models.find((model) => model.default);
+  const folder = path.join(root, "src-tauri", "models");
+  const copy = path.join(folder, file.name);
+  const isRight = () =>
+    fs.existsSync(copy) && createHash("sha256").update(fs.readFileSync(copy)).digest("hex") === file.sha256;
+  if (!isRight()) {
+    // The command line fetches it, or uses the one that's here already.
+    run("cargo run --release -p unweave-cli -- --download-model");
+    // The same folder as default_folder() in models.rs.
+    const { env, platform } = process;
+    let own = path.join(env.XDG_DATA_HOME || path.join(env.HOME ?? "", ".local/share"), "Unweave/models");
+    if (platform === "win32") own = path.join(env.LOCALAPPDATA ?? "", "Unweave/models");
+    if (platform === "darwin") own = path.join(env.HOME ?? "", "Library/Application Support/Unweave/models");
+    if (env.UNWEAVE_MODEL_DIR) own = env.UNWEAVE_MODEL_DIR;
+    fs.mkdirSync(folder, { recursive: true });
+    fs.copyFileSync(path.join(own, file.name), copy);
+    if (!isRight()) throw new Error(`${copy} isn't the model in models.json.`);
+  }
+  config += " --config src-tauri/tauri.bundle.model.json";
+}
 run(`npx tauri bundle${config}`);

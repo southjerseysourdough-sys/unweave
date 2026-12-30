@@ -7,7 +7,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTime, gainText } from "@/lib/display";
 import { t } from "@/lib/i18n";
-import { audible, control, onBeats, onPosition, setLoop, usePlayer } from "@/lib/player";
+import { audible, control, drawn, onPosition, SLIP, setLoop, usePlayer } from "@/lib/player";
 import { useSettings } from "@/lib/settings";
 import { goTo, type Song, stopAt } from "@/lib/songs";
 import { LANES, type Lane, threadColor } from "@/lib/stems";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { isZoomed, tickStep } from "@/lib/view";
 import { useDragOut } from "./dragOut";
 import { IconButton } from "./IconButton";
+import { LoopTag } from "./LoopTag";
 import { StemIcon } from "./StemIcon";
 import { Wave } from "./Wave";
 
@@ -176,24 +177,19 @@ function Ruler({ width, box }: { width: number; box: RefObject<HTMLDivElement | 
     const from = secondsAt(event.clientX);
     const pressed = event.clientX;
     let dragged = false;
-    const range = (e: globalThis.PointerEvent) => {
-      const to = secondsAt(e.clientX);
-      return onBeats({ start: Math.min(from, to), end: Math.max(from, to), on: true }, e.altKey);
-    };
+    const range = (e: globalThis.PointerEvent) =>
+      drawn(from, secondsAt(e.clientX), e.clientX - pressed, e.altKey);
     const move = (e: globalThis.PointerEvent) => {
-      if (Math.abs(e.clientX - pressed) > 4) dragged = true;
+      if (Math.abs(e.clientX - pressed) >= SLIP) dragged = true;
       if (dragged) setLoop(range(e), false);
     };
     const up = (e: globalThis.PointerEvent) => {
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
       const loop = range(e);
-      if (!dragged) goTo(from);
-      else if (loop.end - loop.start < 0.1) setLoop(null);
-      else {
-        setLoop(loop);
-        goTo(loop.start);
-      }
+      // Going back to where it began is a way to change your mind.
+      if (dragged) setLoop(loop);
+      goTo(loop?.start ?? from);
     };
     target.addEventListener("pointermove", move);
     target.addEventListener("pointerup", up);
@@ -328,6 +324,7 @@ export function Lanes({ song, box }: { song: Song; box: RefObject<HTMLDivElement
             style={{ left: at(loop.start), width: percent((loop.end - loop.start) / view.span) }}
           />
         ) : null}
+        <LoopTag from={view.start} long span={view.span} />
         <div
           className="pointer-events-none absolute inset-y-0 left-0 z-10 w-px bg-foreground before:absolute before:-left-[4.5px] before:top-0 before:size-2.5 before:rounded-b-full before:bg-foreground"
           ref={playhead}

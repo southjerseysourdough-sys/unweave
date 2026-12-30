@@ -73,7 +73,7 @@ fn played(sound: Stereo, range: Range<usize>, rate: u32, how: Varispeed, cancel:
     }
 }
 
-/// " (mix, loop 1.02-1.18, 80% speed, up 2)".
+/// " (mix, loop 1m02.0s to 1m18.5s, 80% speed, up 2)".
 fn suffix(options: &ExportOptions, how: Varispeed) -> String {
     let mut parts = vec!["mix".to_owned()];
     if let Some(part) = super::suffix(options.range, None).strip_prefix(" (").and_then(|text| text.strip_suffix(')')) {

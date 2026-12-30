@@ -81,6 +81,8 @@ export type ModelStatus = {
   weakest: string | null;
   file: { name: string; size: number; sha256: string; url: string };
   installed: boolean;
+  /** It came with the app, so there's nothing to download or remove. */
+  builtIn: boolean;
   have: number;
   folder: string;
 };

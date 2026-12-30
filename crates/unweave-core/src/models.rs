@@ -116,6 +116,11 @@ impl Model {
         fs::metadata(self.path(folder)).is_ok_and(|meta| meta.is_file() && meta.len() == self.file.size)
     }
 
+    /// The model's file in the first of these folders that has it.
+    pub fn find_in(&self, folders: &[&Path]) -> Option<PathBuf> {
+        folders.iter().find(|folder| self.is_installed(folder)).map(|folder| self.path(folder))
+    }
+
     fn part(&self, folder: &Path) -> PathBuf {
         folder.join(format!("{}.part", self.file.name))
     }
@@ -304,6 +309,20 @@ mod tests {
             assert!(!model.license.to_lowercase().contains("non-commercial"));
             assert!(!model.author.is_empty() && !model.source.is_empty());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_model_is_found_in_the_first_folder_that_has_all_of_it() -> std::io::Result<()> {
+        let model = Manifest::built_in().unwrap().default_model().unwrap();
+        let (shipped, own) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        let folders = [shipped.path(), own.path()];
+        assert_eq!(model.find_in(&folders), None);
+        fs::File::create(model.path(own.path()))?.set_len(model.file.size)?;
+        fs::File::create(model.path(shipped.path()))?.set_len(model.file.size - 1)?;
+        assert_eq!(model.find_in(&folders), Some(model.path(own.path())));
+        fs::File::create(model.path(shipped.path()))?.set_len(model.file.size)?;
+        assert_eq!(model.find_in(&folders), Some(model.path(shipped.path())));
         Ok(())
     }
 }

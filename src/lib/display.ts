@@ -12,6 +12,11 @@ export function formatTime(seconds: number, decimals = 1): string {
   return decimals > 0 ? `${clock}.${String(total % unit).padStart(decimals, "0")}` : clock;
 }
 
+/** How long something is: 0.7 sec, or 3:06 from a minute up. */
+export function lengthText(seconds: number, decimals = 1): string {
+  return seconds < 59.95 ? `${seconds.toFixed(decimals)} sec` : formatTime(seconds, 0);
+}
+
 export function formatSize(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];

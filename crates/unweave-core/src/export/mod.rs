@@ -322,15 +322,27 @@ fn frames_of(loaded: &Loaded, range: Option<(f64, f64)>) -> Result<Range<usize>>
     Ok(at(start)..at(end))
 }
 
-/// What a part of a song is called: " (loop 1.02-1.18, 104 BPM, A minor)".
+/// What a part of a song is called: " (loop 1m02.0s to 1m18.5s, 104 BPM, A minor)".
 fn suffix(range: Option<(f64, f64)>, music: Option<&Music>) -> String {
     let Some((start, end)) = range else { return String::new() };
-    // Files can't have a colon in their name.
-    let time = |seconds: f64| format!("{}.{:02}", seconds as u64 / 60, seconds as u64 % 60);
-    let mut parts = vec![format!("loop {}-{}", time(start), time(end))];
+    // Tenths of a second, or finer for a loop so short that both ends would look the same.
+    let (from, to) = (1..=6)
+        .map(|decimals| (clock(start, decimals), clock(end, decimals)))
+        .find(|(from, to)| from != to)
+        .unwrap_or_else(|| (clock(start, 9), clock(end, 9)));
+    let mut parts = vec![format!("loop {from} to {to}")];
     parts.extend(music.and_then(|music| music.bpm).map(|bpm| format!("{bpm} BPM")));
     parts.extend(music.and_then(|music| music.key).map(|key| key.name()));
     format!(" ({})", parts.join(", "))
+}
+
+/// 108.11 as 1m48.1s, because files can't have a colon in their name.
+fn clock(seconds: f64, decimals: usize) -> String {
+    // Rounded first, so that 59.96 becomes 1m00.0s and not 0m60.0s.
+    let unit = 10u64.pow(decimals as u32);
+    let total = (seconds.max(0.0) * unit as f64).round() as u64;
+    let (whole, rest) = (total / unit, total % unit);
+    format!("{}m{:02}.{rest:0decimals$}s", whole / 60, whole % 60)
 }
 
 fn cut(mut sound: Stereo, range: &Range<usize>) -> Stereo {
@@ -367,4 +379,32 @@ fn subtract(from: &mut Stereo, sound: &Stereo) {
 /// Room for `count` values, or an error the person can act on.
 pub(crate) fn room<T>(count: usize) -> Result<Vec<T>> {
     reserve(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::music::Key;
+
+    #[test]
+    fn a_loop_says_where_it_starts_and_ends() {
+        let music = Music { bpm: Some(90.0), key: Some(Key { tonic: 4, minor: true }), ..Default::default() };
+        // The beat that was once saved as "loop 1.48-1.48".
+        let beat = Some((108.110_321_678_366_35, 108.777_002_708_683_26));
+        assert_eq!(suffix(beat, Some(&music)), " (loop 1m48.1s to 1m48.8s, 90 BPM, E minor)");
+        assert_eq!(suffix(Some((59.96, 3725.0)), None), " (loop 1m00.0s to 62m05.0s)");
+        assert_eq!(suffix(None, Some(&music)), "");
+    }
+
+    #[test]
+    fn both_ends_of_a_loop_never_look_the_same() {
+        for length in [1.0 / 44_100.0, 0.001, 0.02, 0.05, 0.1, 0.7] {
+            for start in [0.0, 1.04, 59.96, 108.11, 599.999] {
+                let name = suffix(Some((start, start + length)), None);
+                let (from, to) = name.trim_start_matches(" (loop ").split_once(" to ").unwrap_or_default();
+                assert!(!from.is_empty() && from != to.trim_end_matches(')'), "{name}");
+                assert!(!name.contains(':'), "{name}");
+            }
+        }
+    }
 }

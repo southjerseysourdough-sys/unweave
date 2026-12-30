@@ -1,24 +1,24 @@
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Download, FolderOpen, GripVertical, Loader2, MicOff, Repeat, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Download, FolderOpen, GripVertical, Loader2, MicOff, SlidersHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Format, Midi } from "@/lib/backend";
-import { fileName, formatTime, rateName } from "@/lib/display";
+import { fileName, formatTime, lengthText, rateName } from "@/lib/display";
 import { t } from "@/lib/i18n";
 import { saveFolder, useSettings } from "@/lib/settings";
 import { bpmText } from "@/lib/music";
-import { usePlayer } from "@/lib/player";
+import { clearLoop, usePlayer } from "@/lib/player";
 import {
+  activeLoop,
   cancelSong,
   choose,
   chosen,
   firstOf,
   isRunning,
-  save,
-  saveLoop,
+  saveKaraoke,
   saveMix,
   saveStems,
   show,
@@ -131,9 +131,69 @@ function Action(props: { icon: ReactNode; label: string; hint: string; disabled:
   );
 }
 
+/** The full song, or only the loop when there is one. It's the full song until someone says so. */
+function Parts({ song }: { song: Song }) {
+  const loop = usePlayer(activeLoop);
+  const onlyLoop = useSongs((s) => s.onlyLoop);
+  const parts = [
+    { only: false, name: t("save.fullSong", { length: formatTime(song.duration ?? 0, 0) }) },
+    ...(loop
+      ? [
+          {
+            only: true,
+            name: t("save.onlyLoop", {
+              start: formatTime(loop.start),
+              end: formatTime(loop.end),
+              length: lengthText(loop.end - loop.start),
+            }),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <div aria-label={t("save.part")} role="radiogroup">
+      <div className="mb-2 flex items-center justify-between">
+        <span>{t("save.part")}</span>
+        {loop ? (
+          <Button className="-my-1" onClick={clearLoop} size="xs" variant="outline">
+            <X /> {t("player.clearLoop")}
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {parts.map(({ only, name }) => (
+          <label
+            className={cn(
+              "relative flex h-8 items-center gap-2.5 rounded-full border px-3 text-[13px] tabular-nums transition-colors has-focus-visible:outline-2 has-focus-visible:outline-ring",
+              onlyLoop === only ? "border-input bg-secondary" : "text-muted-foreground hover:text-foreground",
+            )}
+            key={name}
+          >
+            <input
+              checked={onlyLoop === only}
+              className="absolute inset-0 opacity-0"
+              name="part"
+              onChange={() => useSongs.setState({ onlyLoop: only })}
+              type="radio"
+            />
+            <span
+              aria-hidden
+              className={cn(
+                "size-3 shrink-0 rounded-full border border-input",
+                onlyLoop === only && "border-[3.5px] border-foreground",
+              )}
+            />
+            {name}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SaveMenu({ song }: { song: Song }) {
   const { format, exactSum, layout, midi, zip, change } = useSettings();
-  const loop = usePlayer((s) => s.loop);
+  const onlyLoop = useSongs((s) => s.onlyLoop);
   const skipped = useSongs((s) => s.skipped);
   const ready = song.phase === "done" && !song.saving;
   const catcher = LANES[layout].at(-1)?.id ?? "other";
@@ -146,8 +206,15 @@ function SaveMenu({ song }: { song: Song }) {
         <ChevronDown />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="end" className="isolate z-40" sideOffset={8}>
+        <Popover.Positioner
+          align="end"
+          className="isolate z-40"
+          // Under the button, and scrolling if it has to, so that it never covers the button.
+          collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }}
+          sideOffset={8}
+        >
           <Popover.Popup className="flex max-h-(--available-height) w-[23rem] origin-(--transform-origin) flex-col gap-3.5 overflow-y-auto rounded-xl border bg-popover p-4 shadow-xl outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+            <Parts song={song} />
             <fieldset>
               <legend className="mb-2">{t("save.which")}</legend>
               <div className="grid grid-cols-3 gap-1.5">
@@ -213,28 +280,17 @@ function SaveMenu({ song }: { song: Song }) {
             <div className="flex flex-col gap-2">
               <Action
                 disabled={!ready}
-                hint={loop?.on ? t("save.mixLoop") : t("save.mixHint")}
+                hint={onlyLoop ? t("save.mixLoop") : t("save.mixHint")}
                 icon={<SlidersHorizontal />}
                 label={t("save.mix")}
                 onClick={() => saveMix(song.id)}
               />
               <Action
-                disabled={!ready || !loop || picked.length === 0}
-                hint={
-                  loop
-                    ? t("save.loopHint", { start: formatTime(loop.start), end: formatTime(loop.end) })
-                    : t("save.loopNone")
-                }
-                icon={<Repeat />}
-                label={t("save.loop")}
-                onClick={() => saveLoop(song.id)}
-              />
-              <Action
                 disabled={!ready}
-                hint={t("save.karaokeHint")}
+                hint={t(onlyLoop ? "save.karaokeLoop" : "save.karaokeHint")}
                 icon={<MicOff />}
                 label={t("save.karaoke")}
-                onClick={() => void save(song.id, { layout: "karaoke", midi: "no", zip: false })}
+                onClick={() => saveKaraoke(song.id)}
               />
               <Action
                 disabled={!song.saved}
@@ -257,6 +313,7 @@ export function Header({ song }: { song: Song }) {
   const ready = song.phase === "done";
   const skipped = useSongs((s) => s.skipped);
   const layout = useSettings((s) => s.layout);
+  const onlyLoop = useSongs((s) => s.onlyLoop);
   const count = chosen(skipped).length;
   const { bpm = null } = song.music ?? {};
   const heard = [bpm ? t("music.bpm", { bpm: bpmText(bpm) }) : null, keyText(song.music)].filter(Boolean).join(" · ");
@@ -311,7 +368,9 @@ export function Header({ song }: { song: Song }) {
               {song.saving ? <Loader2 className="animate-spin" /> : <Download />}
               {song.saving
                 ? t("save.saving")
-                : count === LANES[layout].length
+                : onlyLoop
+                  ? t("save.loop")
+                  : count === LANES[layout].length
                   ? t("save.stems")
                   : t("save.some", { count })}
             </Button>

@@ -65,7 +65,7 @@ export function About({ open, onOpenChange }: { open: boolean; onOpenChange: (op
             <section className="flex flex-col gap-2">
               <h3 className="font-display text-lg font-semibold">{t("about.duty")}</h3>
               <p className="leading-relaxed">{t("about.dutyBody")}</p>
-              <p className="leading-relaxed text-muted-foreground">{t("about.warranty")}</p>
+              <p className="leading-relaxed text-muted-foreground">{t(model?.builtIn ? "about.warrantyBuiltIn" : "about.warranty")}</p>
             </section>
             {model ? (
               <section className="flex flex-col gap-2">

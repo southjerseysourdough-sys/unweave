@@ -1,7 +1,8 @@
 # Model licenses
 
 Unweave's code doesn't contain a model, and this repository doesn't host one. The app
-downloads one file, after you agree, from the Prisjam project's page on Hugging Face.
+downloads one file, after you agree, from the Prisjam project's page on Hugging Face. An installer
+built with `--with-model` has that same file inside instead, in its `built-in-model` folder.
 
 ## htdemucs_6s
 
@@ -37,6 +38,11 @@ They disagree, so here is each one. All were read on 29 December 2026.
   is not settled. We don't know, and we don't claim to.
 - **If you want to use stems commercially, that is your decision to make.** Ask the author or a lawyer.
 - If the author clarifies the terms, please open an issue so this page can be corrected.
+
+### An installer with the model inside
+
+`npm run bundle -- --with-model` makes one. Giving it to other people is passing on the weights, which
+nothing above clearly allows. So it's for your own computers, and public releases are made without it.
 
 ## Basic Pitch
 

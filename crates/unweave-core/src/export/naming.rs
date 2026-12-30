@@ -170,10 +170,10 @@ mod tests {
     fn long_names_are_cut_so_that_other_programs_can_open_the_files() {
         let long = "A very long song title 🎸 ".repeat(8);
         for folder in ["C:\\Music", &format!("C:\\{}", "deep\\".repeat(20))] {
-            let name = fit(&long, " (loop 1.02-1.18)", Path::new(folder), true);
+            let name = fit(&long, " (loop 1m02.0s to 1m18.0s)", Path::new(folder), true);
             let path = format!("{folder}\\{name} (99)\\{name} - Instrumental.flac");
             assert!(path.encode_utf16().count() <= 259, "{path}");
-            assert!(name.starts_with("A very long") && name.ends_with(" (loop 1.02-1.18)"));
+            assert!(name.starts_with("A very long") && name.ends_with(" (loop 1m02.0s to 1m18.0s)"));
         }
         assert_eq!(fit("Short", "", Path::new("C:\\Music"), true), "Short");
         assert!(fit(&long, "", Path::new(&"x".repeat(300)), true).starts_with("A very long"));

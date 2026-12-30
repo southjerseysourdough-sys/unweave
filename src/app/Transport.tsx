@@ -1,5 +1,5 @@
 // Everything for playing, in one bar above the waveforms. Play is the brightest thing in it.
-import { Pause, Play, Repeat, RotateCcw, SkipBack, Square, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, Repeat, RotateCcw, SkipBack, Square, Volume2, VolumeX, X } from "lucide-react";
 import { type MouseEvent, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { NoiseTexture } from "@/components/ui/noise-texture";
@@ -7,7 +7,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTime } from "@/lib/display";
 import { t } from "@/lib/i18n";
-import { compare, onPosition, resetMix, seek, stop, toggle, toggleLoop, usePlayer } from "@/lib/player";
+import { clearLoop, compare, onPosition, resetMix, seek, stop, toggle, toggleLoop, usePlayer } from "@/lib/player";
 import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { IconButton, Keys } from "./IconButton";
@@ -26,7 +26,7 @@ function Clock() {
   return (
     <p aria-label={t("player.position")} className="font-mono text-[15px] whitespace-nowrap tabular-nums" role="timer">
       <span className="text-[26px] leading-8 font-medium" ref={ref} />
-      <span className="text-muted-foreground max-[1060px]:hidden"> / {formatTime(duration, 0)}</span>
+      <span className="text-muted-foreground max-[1279px]:hidden"> / {formatTime(duration, 0)}</span>
     </p>
   );
 }
@@ -42,14 +42,14 @@ export function Transport() {
   // With nothing to play through, pressing Play looks again.
   const off = !song;
   return (
-    <div className="relative flex h-[72px] shrink-0 items-center gap-2 border-b plate px-4 [&>*]:relative">
+    <div className="relative flex h-[72px] shrink-0 items-center gap-2 border-b plate px-4 max-[1110px]:gap-1.5 [&>*]:relative">
       <NoiseTexture className="absolute! opacity-15" frequency="0.002 0.9" octaves={2} slope={0.5} />
       <Tooltip>
         <TooltipTrigger
           render={
             <Button
               aria-label={playing ? t("player.pause") : t("player.play")}
-              className="h-12 w-[124px] gap-2 bg-foreground text-[17px] font-semibold text-background shadow-lg hover:bg-white! hover:text-background! max-[1060px]:w-12 [&_svg]:size-5!"
+              className="h-12 w-[124px] gap-2 bg-foreground text-[17px] font-semibold text-background shadow-lg hover:bg-white! hover:text-background! max-[1110px]:w-12 [&_svg]:size-5!"
               disabled={off}
               onClick={() => void toggle()}
               variant="ghost"
@@ -57,7 +57,7 @@ export function Transport() {
           }
         >
           {playing ? <Pause className="fill-current" /> : <Play className="fill-current" />}
-          <span className="max-[1060px]:hidden">{playing ? t("player.pause") : t("player.play")}</span>
+          <span className="max-[1110px]:hidden">{playing ? t("player.pause") : t("player.play")}</span>
         </TooltipTrigger>
         <TooltipContent>
           {playing ? t("player.pause") : t("player.play")} <Keys>Space</Keys>
@@ -124,20 +124,25 @@ export function Transport() {
             />
           }
         >
-          <Repeat className="max-[1060px]:hidden" /> {t("player.loop")}
+          <Repeat className="max-[1279px]:hidden" /> {t("player.loop")}
         </TooltipTrigger>
         <TooltipContent>
           {t("player.loopHint")} <Keys>L</Keys>
         </TooltipContent>
       </Tooltip>
+      {loop ? (
+        <Button aria-label={t("player.clearLoop")} className="max-[1279px]:px-2" onClick={clearLoop} title={t("player.clearLoop")} variant="outline">
+          <X /> <span className="max-[1279px]:hidden">{t("player.clearLoop")}</span>
+        </Button>
+      ) : null}
       <Speed />
-      <span aria-hidden className="mx-1 h-6 w-px bg-border max-[1060px]:hidden" />
+      <span aria-hidden className="mx-1 h-6 w-px bg-border max-[1279px]:hidden" />
       {volume === 0 ? (
         <VolumeX aria-hidden className="size-4 text-muted-foreground" />
       ) : (
         <Volume2 aria-hidden className="size-4 text-muted-foreground" />
       )}
-      <div className="w-24 shrink-0 max-[1060px]:w-16">
+      <div className="w-24 shrink-0 max-[1110px]:w-16">
         <Slider aria-label={t("player.volume")} onValueChange={(v) => change({ volume: Number(v) })} value={volume} />
       </div>
     </div>

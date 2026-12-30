@@ -55,7 +55,8 @@ pub fn run() {
             let folder = std::env::current_dir().unwrap_or_default();
             let opened = paths_in(std::env::args(), &folder);
             let music = app.path().audio_dir().or_else(|_| app.path().document_dir())?.join("Unweave");
-            app.manage(AppState::new(unweave_core::default_folder()?, cache, music, opened));
+            let shipped = app.path().resource_dir()?.join("built-in-model");
+            app.manage(AppState::new(unweave_core::default_folder()?, shipped, cache, music, opened));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

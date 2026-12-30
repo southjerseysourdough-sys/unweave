@@ -147,6 +147,7 @@ export const mock: Backend = {
     weakest: "piano",
     file: { name: "htdemucs_6s.onnx", size: SIZE, sha256: "0".repeat(64), url: "https://huggingface.co/mock/htdemucs_6s.onnx" },
     installed,
+    builtIn: params.has("builtin"),
     have,
     folder: "/models",
   }),
@@ -184,7 +185,8 @@ export const mock: Backend = {
     }
     if (!(reuse && saved.some((o) => JSON.stringify(o) === JSON.stringify(options)))) await wait(500);
     saved.push(options);
-    const name = (path.split("/").at(-1) ?? "").replace(/\.\w+$/, "");
+    const { range } = options;
+    const name = (path.split("/").at(-1) ?? "").replace(/\.\w+$/, "") + (range ? " (loop)" : "");
     const all = options.layout === "karaoke" ? ["karaoke"] : LANES[options.layout].map((lane) => lane.id);
     const ids = options.mix ? ["mix"] : all.filter((id) => options.only.length === 0 || options.only.some((one) => one === id));
     const zip = options.zip && !options.mix ? `${destination}/${name}.zip` : null;
@@ -195,7 +197,7 @@ export const mock: Backend = {
       midi: options.midi === "no" ? [] : ids.map((id) => ({ ...at(id, "mid"), notes: 120 })),
       zip,
       sampleRate: 44_100,
-      frames: DURATION * 44_100,
+      frames: Math.round((range ? range[1] - range[0] : DURATION) * 44_100),
       format: options.format,
     };
   },

@@ -13,7 +13,7 @@ export type Control = { gain: number; mute: boolean; solo: boolean };
 export type Loop = { start: number; end: number; on: boolean };
 const FLAT: Control = { gain: 1, mute: false, solo: false };
 
-type State = {
+export type State = {
   song: string | null;
   duration: number;
   playing: boolean;
@@ -45,13 +45,14 @@ export const usePlayer = create<State>()(() => ({
 const get = usePlayer.getState;
 const set = usePlayer.setState;
 
-/** How each song was left, for when it's picked again. */
-type Memory = Pick<State, "original" | "controls" | "loop" | "how" | "beats"> & { at: number };
+/** How each song was left, for when it's picked again. Its loop isn't kept, because one that
+ * came back unasked could be saved by mistake. */
+type Memory = Pick<State, "original" | "controls" | "how" | "beats"> & { at: number };
 const memories = new Map<string, Memory>();
 
 function remember() {
-  const { song, original, controls, loop, how, beats, holding } = get();
-  if (song) memories.set(song, { original, controls, loop: holding ? null : loop, how, beats, at: now() });
+  const { song, original, controls, how, beats } = get();
+  if (song) memories.set(song, { original, controls, how, beats, at: now() });
 }
 
 export const forget = (song: string) => void memories.delete(song);
@@ -245,6 +246,8 @@ export function setLoop(loop: Loop | null, final = true, holding = false) {
   if (final) void backend.deckLoop(loop?.on ? [loop.start, loop.end] : null);
 }
 
+export const clearLoop = () => setLoop(null);
+
 export function toggleLoop() {
   const { loop, duration, beats } = get();
   if (loop) return setLoop({ ...loop, on: !loop.on });
@@ -265,6 +268,15 @@ export function markLoop(edge: "start" | "end") {
     else range.start = 0;
   }
   setLoop({ ...range, on: true });
+}
+
+/** A press has to move this many pixels to draw a loop. Hands slip a few when they click. */
+export const SLIP = 10;
+
+/** The loop drawn from one time to another, or null when it was only a click. */
+export function drawn(from: number, to: number, pixels: number, free = false): Loop | null {
+  if (Math.abs(pixels) < SLIP || from === to) return null;
+  return onBeats({ start: Math.min(from, to), end: Math.max(from, to), on: true }, free);
 }
 
 /** A loop drawn by hand, moved onto the beats unless `free`. */

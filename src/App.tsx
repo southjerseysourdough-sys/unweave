@@ -1,7 +1,7 @@
 import { MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
 import { About } from "@/app/About";
-import { Clipping, QuitPrompt, Settings, Shortcuts } from "@/app/Dialogs";
+import { BriefLoop, Clipping, QuitPrompt, Settings, Shortcuts } from "@/app/Dialogs";
 import { dragOut } from "@/app/dragOut";
 import { pickSongFolder, pickSongs } from "@/app/picking";
 import { Sidebar } from "@/app/Sidebar";
@@ -127,6 +127,7 @@ export default function App() {
         <Shortcuts {...opens("keys")} />
         <About {...opens("about")} />
         <Clipping />
+        <BriefLoop />
         <QuitPrompt />
         <Toaster offset={{ bottom: 16, right: 16 }} position="bottom-right" />
       </TooltipProvider>

@@ -12,7 +12,7 @@ import {
   type Running,
   toFailure,
 } from "./backend.ts";
-import { formatSize } from "./display.ts";
+import { formatSize, lengthText } from "./display.ts";
 import { failureText, t } from "./i18n.ts";
 import * as player from "./player.ts";
 import { exportOptions, saveFolder, useSettings } from "./settings.ts";
@@ -58,6 +58,10 @@ type State = {
   skipped: StemId[];
   /** A song that would clip, waiting for someone to choose. */
   clipping: { id: string; options: ExportOptions; clip: NonNullable<Failure["clip"]> } | null;
+  /** Save only the loop. Someone has to choose it, for each save. */
+  onlyLoop: boolean;
+  /** A very short loop, waiting for someone to say that they meant it. */
+  brief: { id: string; options: ExportOptions } | null;
 };
 
 export const useSongs = create<State>()(() => ({
@@ -68,6 +72,8 @@ export const useSongs = create<State>()(() => ({
   running: null,
   skipped: [],
   clipping: null,
+  onlyLoop: false,
+  brief: null,
 }));
 
 const get = useSongs.getState;
@@ -331,7 +337,24 @@ export function retry(ids: string[]) {
 
 /* Saving */
 
-type SaveChoice = Partial<ExportOptions> & { auto?: boolean };
+type SaveChoice = Partial<ExportOptions> & { auto?: boolean; sure?: boolean };
+
+/** Loops shorter than this many seconds are only saved after asking. */
+export const BRIEF = 2;
+
+/** The loop that could be saved: one that someone made, and that's on. */
+export const activeLoop = ({ loop, holding }: Pick<player.State, "loop" | "holding">) =>
+  loop?.on && !holding ? loop : null;
+player.usePlayer.subscribe((state) => {
+  if (get().onlyLoop && !activeLoop(state)) set({ onlyLoop: false });
+});
+
+/** What part to save, as the engine wants it: nothing for the full song. */
+function part(id: string): ExportOptions["range"] {
+  const state = player.usePlayer.getState();
+  const loop = get().onlyLoop && state.song === id ? activeLoop(state) : null;
+  return loop && [loop.start, loop.end];
+}
 
 /** The stems ticked for saving, in order. */
 export const chosen = (skipped = get().skipped) =>
@@ -348,33 +371,36 @@ export const ticked = () => {
 
 /** Nothing ticked isn't the same as everything. */
 export function saveStems(id: string) {
-  if (chosen().length > 0) void save(id, { only: ticked() });
+  if (chosen().length > 0) void save(id, { only: ticked(), range: part(id) });
   else toast.info(t("save.none"));
 }
 
-/** Only the part that loops. */
-export function saveLoop(id: string) {
-  const { loop } = player.usePlayer.getState();
-  if (loop) void save(id, { only: ticked(), range: [loop.start, loop.end] });
-}
+/** Everything except the vocals, as one song. */
+export const saveKaraoke = (id: string) =>
+  void save(id, { layout: "karaoke", midi: "no", zip: false, range: part(id) });
 
-/** What's heard now, as one song. While a loop is on, that's only the loop. */
+/** What's heard now, as one song. */
 export function saveMix(id: string) {
-  const { how, loop } = player.usePlayer.getState();
+  const { how } = player.usePlayer.getState();
   const mix = { levels: player.levels(useSettings.getState().layout), how };
-  void save(id, { mix, range: loop?.on ? [loop.start, loop.end] : null });
+  void save(id, { mix, range: part(id) });
 }
 
-export async function save(id: string, { auto = false, ...change }: SaveChoice = {}): Promise<Exported | null> {
+export async function save(id: string, { auto = false, sure = false, ...change }: SaveChoice = {}): Promise<Exported | null> {
   const song = find(id);
   if (song?.phase !== "done") {
     if (!auto) toast.info(t("save.notReady"));
     return null;
   }
   const options = exportOptions(change);
+  if (options.range && !sure && options.range[1] - options.range[0] < BRIEF - 1e-6) {
+    set({ brief: { id, options } });
+    return null;
+  }
   update(id, { saving: true });
   try {
     const saved = await exportIt(song, options);
+    if (options.range) set({ onlyLoop: false });
     if (options.layout !== "karaoke" && !options.mix && !options.range) update(id, { saved });
     if (!auto) toast.success(savedText(saved, options), { action: { label: t("save.open"), onClick: () => void show(firstOf(saved)) } });
     return saved;
@@ -399,10 +425,15 @@ export async function save(id: string, { auto = false, ...change }: SaveChoice =
   }
 }
 
-function savedText({ zip, files, midi }: Exported, { mix }: ExportOptions) {
-  if (mix) return t("save.mixDone");
-  if (zip) return t("save.zipDone");
-  return files.length > 0 ? t("save.done", { count: files.length }) : t("save.midiDone", { count: midi.length });
+function savedText({ zip, files, midi, frames, sampleRate }: Exported, { mix, range }: ExportOptions) {
+  const what = mix
+    ? t("save.mixDone")
+    : zip
+      ? t("save.zipDone")
+      : files.length > 0
+        ? t("save.done", { count: files.length })
+        : t("save.midiDone", { count: midi.length });
+  return `${what} ${t(range ? "save.lengthLoop" : "save.lengthSong", { length: lengthText(frames / sampleRate) })}`;
 }
 
 /** Something to point at in the folder. */

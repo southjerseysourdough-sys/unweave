@@ -1,3 +1,4 @@
 /gen/schemas
 # Copied from the build by scripts/bundle.mjs
 /dlls
+/models

@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import WaveSurfer from "wavesurfer.js";
 import RegionsPlugin, { type Region } from "wavesurfer.js/plugins/regions";
 import { t } from "@/lib/i18n";
-import { onBeats, onPosition, setLoop, usePlayer } from "@/lib/player";
+import { onBeats, onPosition, SLIP, setLoop, usePlayer } from "@/lib/player";
 import { goTo, isRunning, type Song } from "@/lib/songs";
 import { useTimeline } from "@/lib/timeline";
 import { isZoomed } from "@/lib/view";
+import { LoopTag } from "./LoopTag";
 
 const REGION = "rgba(241, 236, 238, 0.13)";
 
@@ -39,17 +40,23 @@ export function Overview({ song }: { song: Song }) {
     });
     shown.current = { regions, region: null };
     surfer.on("click", (x) => goTo(x * duration));
-    regions.enableDragSelection({ color: REGION });
+    // Less than this is a click, which only goes somewhere.
+    regions.enableDragSelection({ color: REGION }, SLIP);
     // Alt leaves the edges where they're dropped.
     let free = false;
     const watch = (event: PointerEvent) => {
       free = event.altKey;
     };
     window.addEventListener("pointerup", watch, true);
-    const changed = (region: Region) => {
+    const width = () => box.current?.clientWidth ?? 0;
+    const changed = (region: Region, made = false) => {
       const { loop: now } = usePlayer.getState();
       if (now && Math.abs(now.start - region.start) < 0.001 && Math.abs(now.end - region.end) < 0.001) return;
-      if (region.end - region.start < 0.1) return region.remove();
+      if (region.end - region.start < 0.1 || (made && ((region.end - region.start) / duration) * width() < SLIP)) {
+        region.remove();
+        if (shown.current) shown.current.region = null;
+        return setLoop(null);
+      }
       const loop = onBeats({ start: region.start, end: region.end, on: true }, free);
       // Where the beats put it can be where it was, and then nothing else would move it back.
       region.setOptions({ start: loop.start, end: loop.end });
@@ -60,9 +67,9 @@ export function Overview({ song }: { song: Song }) {
       if (!known || known.region === region) return;
       known.region?.remove();
       known.region = region;
-      changed(region);
+      changed(region, true);
     });
-    regions.on("region-updated", changed);
+    regions.on("region-updated", (region) => changed(region));
     return () => {
       shown.current = null;
       window.removeEventListener("pointerup", watch, true);
@@ -107,6 +114,7 @@ export function Overview({ song }: { song: Song }) {
       <div className="overview relative" title={t("player.overview")}>
         <div className="h-11" ref={box} />
         <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-px bg-foreground" ref={cursor} />
+        {duration ? <LoopTag from={0} span={duration} /> : null}
         {duration && isZoomed(view, duration) ? (
           <div
             className="pointer-events-none absolute -inset-y-1 rounded-md border border-foreground/60"

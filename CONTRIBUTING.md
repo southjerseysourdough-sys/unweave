@@ -17,12 +17,13 @@ That checks your tools and fetches everything. You need [Node 22 or newer](https
 | `npm run app` | The real app |
 | `npm run check` | Everything CI checks |
 | `npm run bundle` | The installer for your system |
+| `npm run bundle -- --with-model` | The same with the stem model inside, for your own computers. [Not for sharing](MODEL_LICENSES.md#an-installer-with-the-model-inside) |
 
 ## Mock mode
 
 `npm run dev:mock` runs every screen with made-up songs. Add `?state=` to go straight to one: `empty`, `model`,
 `downloading`, `reading`, `quick`, `working`, `done`, `failed` or `cancelled`. `&fallback` pretends the graphics card
-failed, and `&clip` makes saving ask about clipping. It's all in [`src/lib/mock.ts`](src/lib/mock.ts).
+failed, `&clip` makes saving ask about clipping, and `&builtin` pretends the model came with the app. It's all in [`src/lib/mock.ts`](src/lib/mock.ts).
 
 ## Where things are
 

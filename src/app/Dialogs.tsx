@@ -13,10 +13,10 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { backend, type DeviceChoice } from "@/lib/backend";
-import { roundUp } from "@/lib/display";
+import { formatTime, lengthText, roundUp } from "@/lib/display";
 import { languages, t } from "@/lib/i18n";
 import { saveFolder, useSettings } from "@/lib/settings";
-import { isBusy, isRunning, modelSize, removeModel, save, useSongs } from "@/lib/songs";
+import { find, isBusy, isRunning, modelSize, removeModel, save, useSongs } from "@/lib/songs";
 import { Keys } from "./IconButton";
 import { MOD, pickSaveFolder } from "./picking";
 
@@ -97,11 +97,17 @@ export function Settings({ open, onOpenChange }: Props) {
             </Setting>
           ) : null}
           <Setting
-            hint={model?.installed ? t("settings.modelReady", { size: modelSize(model) }) : t("settings.modelMissing")}
+            hint={
+              model?.builtIn
+                ? t("settings.modelBuiltIn", { size: modelSize(model) })
+                : model?.installed
+                  ? t("settings.modelReady", { size: modelSize(model) })
+                  : t("settings.modelMissing")
+            }
             label={t("settings.model")}
           >
             {(id) =>
-              model?.installed ? (
+              model?.installed && !model.builtIn ? (
                 <Button className="shrink-0" disabled={busy} id={id} onClick={() => void removeModel()} variant="outline">
                   <Trash2 /> {t("settings.modelRemove")}
                 </Button>
@@ -188,7 +194,7 @@ export function Clipping() {
               key={name}
               onClick={() => {
                 close();
-                void save(id, { ...options, ...change });
+                void save(id, { ...options, ...change, sure: true });
               }}
               variant="outline"
             >
@@ -197,6 +203,55 @@ export function Clipping() {
             </Button>
           ))}
         </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A very short loop may be meant, such as one hit of a drum, or it may be a mistake. */
+export function BriefLoop() {
+  const brief = useSongs((s) => s.brief);
+  // Kept while the dialog fades out.
+  const [shown, setShown] = useState(brief);
+  useEffect(() => {
+    if (brief) setShown(brief);
+  }, [brief]);
+  const close = () => useSongs.setState({ brief: null });
+  if (!shown?.options.range) return null;
+  const { id, options } = shown;
+  const [start, end] = shown.options.range;
+  const values = {
+    length: lengthText(end - start, 3),
+    start: formatTime(start),
+    end: formatTime(end),
+    full: formatTime(find(id)?.duration ?? 0, 0),
+  };
+  const choices = [
+    { name: "brief.loop", change: { sure: true } },
+    { name: "brief.full", change: { range: null } },
+  ] as const;
+  return (
+    <Dialog onOpenChange={(open) => !open && close()} open={brief !== null}>
+      <DialogContent className="p-6 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="pr-6 font-display text-xl leading-6 font-semibold tracking-[-0.02em]">{t("brief.title", values)}</DialogTitle>
+          <DialogDescription className="leading-relaxed">{t("brief.body", values)}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          {choices.map(({ name, change }) => (
+            <Button
+              key={name}
+              onClick={() => {
+                close();
+                if (name === "brief.full") useSongs.setState({ onlyLoop: false });
+                void save(id, { ...options, ...change });
+              }}
+              variant={name === "brief.full" ? "default" : "outline"}
+            >
+              {t(name, values)}
+            </Button>
+          ))}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

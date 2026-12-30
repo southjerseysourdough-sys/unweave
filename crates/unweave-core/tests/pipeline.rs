@@ -245,7 +245,7 @@ fn a_loop_is_cut_to_the_sample_and_still_adds_up() -> Test {
     let music = Music { bpm: Some(104.0), steady: true, beats: vec![], key };
     let about = About { music: Some(&music), ..ABOUT };
     let saved = export(&loaded, &about, &out, &options, &CancelToken::new(), |_| {})?;
-    assert_eq!(names_in(&out)?, ["My song (loop 0.01-0.02, 104 BPM, A minor)"]);
+    assert_eq!(names_in(&out)?, ["My song (loop 0m01.0s to 0m02.5s, 104 BPM, A minor)"]);
     let sheet = Sheet::read(&saved.folder.join("unweave.json"))?;
     assert_eq!(
         (sheet.start, sheet.frames, sheet.bpm, sheet.key.as_deref()),
@@ -263,6 +263,26 @@ fn a_loop_is_cut_to_the_sample_and_still_adds_up() -> Test {
     for range in [(2.0, 1.0), (50.0, 60.0)] {
         let options = ExportOptions { range: Some(range), ..Default::default() };
         assert!(matches!(save(&loaded, &out, &options), Err(Error::InvalidOptions(_))));
+    }
+    Ok(())
+}
+
+/// Lengths are read from the files themselves, not from what the export says about them.
+#[test]
+fn files_are_as_long_as_the_song_or_the_loop() -> Test {
+    let dir = tempfile::tempdir()?;
+    let loaded = loaded(dir.path(), 4.0, 44_100, 1.0)?;
+    let beat = (1.110_321_678_366_35, 1.777_002_708_683_26);
+    for (range, frames) in [(None, loaded.frames), (Some(beat), 29_401), (Some((0.5, 3.0)), 110_250)] {
+        for format in [Format::Wav16, Format::Wav24, Format::Wav32, Format::Flac] {
+            let saved = save(&loaded, &dir.path().join("out"), &ExportOptions { range, format, ..Default::default() })?;
+            assert_eq!((saved.files.len(), saved.frames), (6, frames));
+            for file in &saved.files {
+                assert_eq!(decode(&file.path, &CancelToken::new())?.frames(), frames, "{}", file.path.display());
+                let name = file.path.to_string_lossy();
+                assert_eq!(name.contains("(loop "), range.is_some(), "{name}");
+            }
+        }
     }
     Ok(())
 }
@@ -298,7 +318,7 @@ fn a_mix_is_one_file_of_what_was_heard() -> Test {
     if cfg!(feature = "stretch") {
         let slow = slow?;
         assert_eq!(slow.frames, 96_000);
-        assert!(slow.files[0].path.ends_with("My song (mix, loop 0.01-0.02, 50% speed, up 2).wav"));
+        assert!(slow.files[0].path.ends_with("My song (mix, loop 0m01.0s to 0m02.0s, 50% speed, up 2).wav"));
         assert!(slow.files[0].peak > 0.05);
     } else {
         assert!(matches!(slow, Err(Error::InvalidOptions(_))));

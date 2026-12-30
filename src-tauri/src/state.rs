@@ -31,6 +31,9 @@ pub struct Song {
 
 pub struct AppState {
     pub models: PathBuf,
+    /// Beside the app. Only an installer made with the model inside puts one here.
+    /// Not `models`: on Windows that's in the app's own folder, and is where downloads go.
+    pub shipped: PathBuf,
     pub music: PathBuf,
     pub deck: Deck,
     work: PathBuf,
@@ -70,9 +73,10 @@ impl Drop for Job<'_> {
 }
 
 impl AppState {
-    pub fn new(models: PathBuf, cache: PathBuf, music: PathBuf, opened: Vec<PathBuf>) -> Self {
+    pub fn new(models: PathBuf, shipped: PathBuf, cache: PathBuf, music: PathBuf, opened: Vec<PathBuf>) -> Self {
         let state = Self {
             models,
+            shipped,
             music,
             deck: Deck::default(),
             work: cache.join("work"),
@@ -167,10 +171,8 @@ impl AppState {
         if stale {
             *engine = None; // Two at once would need twice the memory.
             let model = Self::model()?;
-            if !model.is_installed(&self.models) {
-                return Err(Error::ModelMissing);
-            }
-            *engine = Some(Separator::open(&model.path(&self.models), &model.network, choice, Some(&self.compiled))?);
+            let file = model.find_in(&[&self.shipped, &self.models]).ok_or(Error::ModelMissing)?;
+            *engine = Some(Separator::open(&file, &model.network, choice, Some(&self.compiled))?);
         }
         work(engine.as_mut().ok_or(Error::ModelMissing)?)
     }
