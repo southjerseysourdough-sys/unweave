@@ -1,52 +1,30 @@
-# Makes a draft release when a version tag is pushed. Someone still has to look at it and publish it.
+# Drafts a Windows release. Run it by hand on a version tag:
+#   gh workflow run release.yml --ref v1.0.1
+# Someone still has to look at the draft and publish it.
 name: Release
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+  windows:
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - uses: dtolnay/rust-toolchain@1.94.1
-      - name: Linux libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev patchelf
       - run: npm ci
       - run: npm run bundle
-      - run: cargo build --release --locked -p unweave-cli
-      - name: Collect
-        shell: bash
+      - name: Draft the release
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir out
-          find target/release/bundle -maxdepth 2 -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp {} out/ \;
-          cli=unweave-cli-${{ runner.os }}-${{ runner.arch }}
-          mkdir "$cli"
-          cp target/release/unweave target/release/unweave.exe src-tauri/dlls/*.dll "$cli/" 2>/dev/null || true
-          cp LICENSE-MIT LICENSE-APACHE MODEL_LICENSES.md THIRD_PARTY_LICENSES.md DISCLAIMER.md "$cli/"
-          cp -r licenses "$cli/"
-          if [ "$RUNNER_OS" = Windows ]; then 7z a "out/$cli.zip" "./$cli" >/dev/null; else tar czf "out/$cli.tar.gz" "$cli"; fi
-      - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.os }}", path: out }
-
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
-      - run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - run: gh release create "$GITHUB_REF_NAME" out/* --draft --title "Unweave ${GITHUB_REF_NAME#v}" --generate-notes
-        env: { GH_TOKEN: "${{ github.token }}" }
+          cp target/release/bundle/nsis/*-setup.exe out/
+          (cd out && sha256sum *-setup.exe > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --draft --title "Unweave ${GITHUB_REF_NAME#v}" --generate-notes
