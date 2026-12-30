@@ -65,9 +65,9 @@ impl FloatReader {
             let n = count.min(self.buffer.len() / 8);
             let bytes = &mut self.buffer[..n * 8];
             self.file.read_exact(bytes).map_err(|err| Error::from_io(err, &self.path))?;
-            for frame in bytes.chunks_exact(8) {
-                left.push(f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]));
-                right.push(f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]));
+            for [a, b, c, d, e, f, g, h] in bytes.as_chunks::<8>().0 {
+                left.push(f32::from_le_bytes([*a, *b, *c, *d]));
+                right.push(f32::from_le_bytes([*e, *f, *g, *h]));
             }
             count -= n;
         }
