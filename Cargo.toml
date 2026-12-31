@@ -3,14 +3,14 @@ resolver = "3"
 members = ["crates/unweave-core", "crates/unweave-cli", "src-tauri"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/southjerseysourdough-sys/unweave"
 
 [workspace.dependencies]
-unweave-core = { path = "crates/unweave-core", version = "1.1.0" }
+unweave-core = { path = "crates/unweave-core", version = "1.2.0" }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
