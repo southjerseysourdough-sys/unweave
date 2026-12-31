@@ -15,6 +15,8 @@ export interface UnravelProps {
   targets: number[];
   /** CSS colours for each source. */
   colors: string[];
+  /** When this changes, colours that are CSS variables, and `--shade`, are looked up again. */
+  theme?: string;
   /** The cord before it's dyed. */
   plain: string;
   /** How far it has come apart from the left, 0 to 1 across the width. */
@@ -54,6 +56,7 @@ uniform vec3 uOpening;
 uniform float uTail;
 uniform float uSlack;
 uniform float uVanish;
+uniform float uShade;
 out float vEdge;
 out float vHalf;
 out vec3 vColor;
@@ -129,7 +132,7 @@ void main() {
 
   // Threads at the back of the cord are in shadow. They take on their colour as they part.
   vec3 dyed = uColors[int(stem)];
-  float light = mix(0.10 + 0.90 * depth * depth, 0.95, free);
+  float light = mix(uShade + (1.0 - uShade) * depth * depth, 0.95, free);
   vColor = mix(mix(uPlain, dyed, 0.42), dyed, smoothstep(0.02, 0.55, free)) * light;
   vAlpha = (1.0 - gone) * mix(1.0, 0.62 + 0.38 * hash(id + 9.0), free);
   vEdge = aPoint.y * halfDrawn;
@@ -150,7 +153,7 @@ void main() {
 
 const NAMES = [
   'uTime', 'uSize', 'uCount', 'uTargets', 'uColors', 'uPlain', 'uCenter', 'uRadius',
-  'uFront', 'uOpening', 'uTail', 'uSlack', 'uVanish'
+  'uFront', 'uOpening', 'uTail', 'uSlack', 'uVanish', 'uShade'
 ];
 const MAX_RENDER_DIM = 2560;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -228,6 +231,7 @@ const Unravel = (props: UnravelProps) => {
       colors: [] as number[],
       colorKey: '',
       plain: [1, 1, 1],
+      shade: 0.1,
       segments: 0
     };
     let size = [1, 1];
@@ -237,11 +241,12 @@ const Unravel = (props: UnravelProps) => {
 
     const draw = () => {
       const p = propsRef.current;
-      const key = [...p.colors, p.plain].join();
+      const key = [...p.colors, p.plain, p.theme].join();
       if (key !== now.colorKey) {
         now.colorKey = key;
         now.colors = p.colors.flatMap(toRgb);
         now.plain = toRgb(p.plain);
+        now.shade = Number(getComputedStyle(box).getPropertyValue('--shade')) || 0.1;
       }
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
@@ -265,6 +270,7 @@ const Unravel = (props: UnravelProps) => {
       gl.uniform1f(at.uTail ?? null, now.tail);
       gl.uniform1f(at.uSlack ?? null, now.slack);
       gl.uniform1f(at.uVanish ?? null, p.vanish ? 1 : 0);
+      gl.uniform1f(at.uShade ?? null, now.shade);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (now.segments + 1) * 2, strands);
     };
 

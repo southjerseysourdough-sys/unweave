@@ -15,8 +15,10 @@ import { Switch } from "@/components/ui/switch";
 import { backend, type DeviceChoice } from "@/lib/backend";
 import { formatTime, lengthText, roundUp } from "@/lib/display";
 import { languages, t } from "@/lib/i18n";
-import { saveFolder, useSettings } from "@/lib/settings";
+import { saveFolder, THEMES, useSettings } from "@/lib/settings";
 import { find, isBusy, isRunning, modelSize, removeModel, save, useSongs } from "@/lib/songs";
+import { SOURCES, threadColor } from "@/lib/stems";
+import { cn } from "@/lib/utils";
 import { Keys } from "./IconButton";
 import { MOD, pickSaveFolder } from "./picking";
 
@@ -35,6 +37,56 @@ function Setting({ label, hint, children }: { label: string; hint?: ReactNode; c
   );
 }
 
+/** Each choice wears its own theme, so what it shows is what the window will look like. */
+function ThemePicker() {
+  const theme = useSettings((s) => s.theme);
+  const change = useSettings((s) => s.change);
+  return (
+    <fieldset className="border-b pb-4">
+      <legend className="pb-2.5">{t("settings.theme")}</legend>
+      <div className="grid grid-cols-3 gap-2.5">
+        {THEMES.map((name) => (
+          <label className="group relative block" key={name}>
+            <input
+              checked={theme === name}
+              className="peer absolute inset-0 opacity-0"
+              name="theme"
+              onChange={() => change({ theme: name })}
+              type="radio"
+              value={name}
+            />
+            {/* The focus outline is out here, in the window's own colors. */}
+            <span aria-hidden className="block rounded-lg outline-offset-2 outline-ring peer-focus-visible:outline-2">
+              <span className="block overflow-hidden rounded-lg border bg-background" data-theme={name}>
+                <span className="flex h-4 items-center justify-between plate border-b px-1.5">
+                  <span className="h-1 w-6 rounded-full bg-foreground" />
+                  <span className="h-2 w-4 rounded-full metal" />
+                </span>
+                <span className="flex flex-col gap-[3px] px-1.5 py-2">
+                  {SOURCES.map((id, i) => (
+                    <span
+                      className="h-[3px] rounded-full"
+                      key={id}
+                      style={{ background: threadColor(id), width: `${[82, 64, 94, 56, 74, 88][i]}%` }}
+                    />
+                  ))}
+                </span>
+              </span>
+            </span>
+            <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground group-hover:text-foreground peer-checked:text-foreground">
+              <span
+                aria-hidden
+                className={cn("size-3 rounded-full border border-input", theme === name && "border-[3.5px] border-foreground")}
+              />
+              {t(`theme.${name}`)}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function Settings({ open, onOpenChange }: Props) {
   const { device, autoSave, autoPlay, language, change } = useSettings();
   const model = useSongs((s) => s.model);
@@ -43,12 +95,13 @@ export function Settings({ open, onOpenChange }: Props) {
   const names = new Map([["auto", t("settings.languageAuto")], ...languages.map((l) => [l.code, l.name] as const)]);
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="gap-2 p-6 sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100%-2rem)] gap-2 overflow-y-auto p-6 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl font-semibold tracking-[-0.02em]">{t("settings.title")}</DialogTitle>
           <DialogDescription className="sr-only">{t("settings.title")}</DialogDescription>
         </DialogHeader>
         <div>
+          <ThemePicker />
           <Setting hint={t("settings.deviceHint")} label={t("settings.device")}>
             {(id) => (
               <Select onValueChange={(v) => change({ device: v as DeviceChoice })} value={device}>

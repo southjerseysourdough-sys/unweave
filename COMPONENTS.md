@@ -42,10 +42,10 @@ The model is [Demucs](https://github.com/facebookresearch/demucs) (code MIT). Se
 | Piece | File | Source | License | What changed |
 | --- | --- | --- | --- | --- |
 | Window, drag and drop, list, settings, picking, license screen and its script | `src/`, `src-tauri/`, `scripts/licenses.mjs` | [Unreel](https://github.com/southjerseysourdough-sys/unreel) | MIT | Rebuilt around songs and stems. |
-| Button, Select, Switch, Slider, Tooltip, Dialog, Scroll Area, Skeleton, Sonner | `src/components/ui/` | [shadcn/ui](https://ui.shadcn.com), Base UI version | MIT | Through Unreel. Red metal, round controls, translated labels. |
+| Button, Select, Switch, Slider, Tooltip, Dialog, Scroll Area, Skeleton, Sonner | `src/components/ui/` | [shadcn/ui](https://ui.shadcn.com), Base UI version | MIT | Through Unreel. Colors and materials from the theme, round controls, translated labels. |
 | HaloDropzone, HaloProgress | `src/components/ui/` | [Cult UI](https://www.cult-ui.com) | MIT | Through Unreel. See-through, so the cord shows. |
 | BorderBeam, NoiseTexture | `src/components/ui/` | [Magic UI](https://magicui.design) | MIT | Through Unreel. BorderBeam only on the song being separated, NoiseTexture only as brushed streaks. |
-| **Unravel**, from Threads | `src/vendor/react-bits/Unravel.tsx` | [React Bits](https://reactbits.dev), commit `9dccc7e` | **MIT + Commons Clause** | Kept its instanced lines, noise, per-strand fray and pausing. Strands now twist into a cord where they're closed and run to a lane where they're open. Real progress moves the front. Six colors, one pass, and it gives its WebGL context back. |
+| **Unravel**, from Threads | `src/vendor/react-bits/Unravel.tsx` | [React Bits](https://reactbits.dev), commit `9dccc7e` | **MIT + Commons Clause** | Kept its instanced lines, noise, per-strand fray and pausing. Strands now twist into a cord where they're closed and run to a lane where they're open. Real progress moves the front. Six colors, one pass, shadows that suit the theme, and it gives its WebGL context back. |
 | StatusMark | `src/vendor/react-bits/StatusMark.tsx` | React Bits | **MIT + Commons Clause** | Through Unreel. Colors and wording. |
 
 The React Bits files are alone in [`src/vendor/react-bits`](src/vendor/react-bits). `unweave-core` and the CLI contain none of them.
@@ -67,6 +67,21 @@ The React Bits files are alone in [`src/vendor/react-bits`](src/vendor/react-bit
 
 The icon (`assets/icon.svg`), Exact Sum, Quick Listen, the export formats, the test song and the interface's layout.
 
+## The themes
+
+Colors and materials are in [`src/themes.css`](src/themes.css). Oxblood is the first version's red metal, and Steel is Unreel's.
+The other four began with notes on [Refero Styles](https://styles.refero.design). We took ideas and a few colors from those notes, and no code, fonts, logos or names.
+None of those companies has anything to do with Unweave.
+
+| Theme | Began with |
+| --- | --- |
+| Oxblood | Unweave's own red metal |
+| Steel | [Unreel](https://github.com/southjerseysourdough-sys/unreel)'s black and metal |
+| Midnight | [Linear](https://styles.refero.design/style/90ce5883-bb24-4466-93f7-801cd617b0d1): one lime accent in the dark |
+| Phosphor | [Oxide](https://styles.refero.design/style/b721fa94-72e6-49ad-a9bc-bab3d075f19c): green light on deep teal |
+| Studio | [teenage engineering](https://styles.refero.design/style/aecf9dda-5cba-4dc7-9e73-59b65d895cdf): pale, even, almost no color |
+| Crust | [Steep](https://styles.refero.design/style/75fdb89f-ca64-41b3-af36-7a78bd09448e): peach and sienna on warm paper |
+
 ## Swaps from the plan, and why
 
 - **Lanes don't use wavesurfer.js.** It draws a finished file. Ours fill in while they're found, six at a time, so they use
@@ -74,7 +89,7 @@ The icon (`assets/icon.svg`), Exact Sum, Quick Listen, the export formats, the t
 - **ElevenLabs UI** wasn't needed, so nothing of it is here.
 - **stem-splitter-core**, the fallback engine, wasn't needed either.
 - **Deep ink and linen** became red metal, at the owner's request.
-- **Refero** wasn't available while this was built.
+- **Refero** wasn't available while the first version was built. The themes came later, and used it.
 - **StemDeck**: no code from it, because it's under the AGPL.
 
 ## A DirectML bug worth knowing about

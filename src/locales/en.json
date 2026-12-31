@@ -190,6 +190,13 @@
   "vary.resetShort": "Reset",
 
   "settings.title": "Settings",
+  "settings.theme": "Theme",
+  "theme.oxblood": "Oxblood",
+  "theme.steel": "Steel",
+  "theme.midnight": "Midnight",
+  "theme.phosphor": "Phosphor",
+  "theme.studio": "Studio",
+  "theme.crust": "Crust",
   "settings.device": "Separate songs on",
   "settings.auto": "Graphics card if it works",
   "settings.gpu": "Graphics card only",

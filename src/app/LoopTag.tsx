@@ -17,7 +17,7 @@ export function LoopTag({ from, span, long = false }: { from: number; span: numb
       aria-label={t("player.clearLoop")}
       className={cn(
         "absolute top-[3px] z-20 flex h-5 items-center gap-1 rounded-full px-1.5 font-mono text-[11px] whitespace-nowrap shadow-md focus-mark",
-        loop.on ? "bg-foreground text-background hover:bg-white" : "border bg-secondary text-foreground hover:bg-accent",
+        loop.on ? "bg-foreground text-background hover:bg-bright" : "border bg-secondary text-foreground hover:bg-accent",
       )}
       onClick={(event) => {
         event.stopPropagation();

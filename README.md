@@ -33,6 +33,7 @@ asks about first. After that it works offline.
 - **WAV in 16, 24 or 32-bit float, or FLAC,** at the song's own sample rate.
 - **Exact Sum** puts whatever the model missed into Other, so the stems add back up to the original.
 - **Karaoke,** as one file with everything but the vocals.
+- **Six themes,** four dark and two light, in Settings.
 - **A list of songs,** with progress, cancel and retry.
 - Runs on the graphics card when it can and on the processor when it can't, and says which.
 - Reads MP3, WAV, FLAC, M4A and OGG.

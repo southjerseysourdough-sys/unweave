@@ -43,13 +43,13 @@ export function Transport() {
   const off = !song;
   return (
     <div className="relative flex h-[72px] shrink-0 items-center gap-2 border-b plate px-4 max-[1110px]:gap-1.5 [&>*]:relative">
-      <NoiseTexture className="absolute! opacity-15" frequency="0.002 0.9" octaves={2} slope={0.5} />
+      <NoiseTexture className="absolute! opacity-(--grain)" frequency="0.002 0.9" octaves={2} slope={0.5} />
       <Tooltip>
         <TooltipTrigger
           render={
             <Button
               aria-label={playing ? t("player.pause") : t("player.play")}
-              className="h-12 w-[124px] gap-2 bg-foreground text-[17px] font-semibold text-background shadow-lg hover:bg-white! hover:text-background! max-[1110px]:w-12 [&_svg]:size-5!"
+              className="h-12 w-[124px] gap-2 bg-foreground text-[17px] font-semibold text-background shadow-lg hover:bg-bright! hover:text-background! max-[1110px]:w-12 [&_svg]:size-5!"
               disabled={off}
               onClick={() => void toggle()}
               variant="ghost"
@@ -101,7 +101,7 @@ export function Transport() {
           render={
             <Button
               aria-pressed={original}
-              className={cn(original && "border-foreground bg-foreground! text-background! hover:bg-white!")}
+              className={cn(original && "border-foreground bg-foreground! text-background! hover:bg-bright!")}
               onClick={() => compare()}
               variant="outline"
             />

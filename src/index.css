@@ -4,8 +4,9 @@
 @import "@fontsource-variable/bricolage-grotesque/index.css";
 @import "@fontsource-variable/hanken-grotesk/index.css";
 @import "@fontsource-variable/commit-mono/index.css";
+@import "./themes.css";
 
-/* Unweave is always dark, so `dark:` styles always apply. */
+/* src/lib/themes.ts puts `dark` on the page for the dark themes. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -16,6 +17,7 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-bright: var(--bright);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -49,45 +51,9 @@
 }
 
 :root {
-  color-scheme: dark;
   --speed: 160ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --radius: 4px;
-
-  /* Oxblood, dark enough for the threads to be the brightest thing in the window. */
-  --background: #110506;
-  --card: #1e090c;
-  --popover: #290f13;
-  --muted: #311217;
-  --track: #0c0405;
-  --secondary: #48161d;
-  --accent: #571c24;
-  --border: #532229;
-  /* Edges of controls need 3:1 against the panels behind them. */
-  --input: #a8686f;
-
-  /* Bare steel, with the red of the room in it. */
-  --foreground: #f1ecee;
-  --card-foreground: var(--foreground);
-  --popover-foreground: var(--foreground);
-  --secondary-foreground: var(--foreground);
-  --accent-foreground: var(--foreground);
-  --muted-foreground: #c6a7aa;
-
-  --primary: #e5616c;
-  --primary-foreground: #ffffff;
-  --ring: #ffffff;
-  --destructive: #ff9a94;
-  --warning: #f7dc4f;
-
-  /* One thread for each stem, the same everywhere. A name and an icon always go with it. */
-  --vocals: #ff9a4a;
-  --drums: #f3e353;
-  --bass: #6c9dff;
-  --guitar: #56d08c;
-  --piano: #5fd4ee;
-  --other: #dc97ff;
-  --instrumental: #ddd4d8;
 }
 
 @layer base {
@@ -158,27 +124,20 @@
     );
 }
 
-/* Red metal: brushed plates for the bars, and lit, pressed steel for what you press. */
+/* Bars, what you press, and big words. Each theme says what they're made of. */
 .plate {
-  background:
-    linear-gradient(to bottom, rgb(255 190 198 / 0.16), transparent 1px),
-    linear-gradient(98deg, #30080d, #6a1620 22%, #360a10 48%, #5e131c 74%, #30080d);
+  background: var(--plate);
 }
 .metal {
-  background:
-    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px),
-    linear-gradient(to bottom, #cc4551, #b8343f 48%, #a52b37 52%, #8c212c);
-  box-shadow:
-    inset 0 1px 0 rgb(255 205 205 / 0.5),
-    inset 0 -1px 0 rgb(40 0 6 / 0.55),
-    0 1px 2px rgb(0 0 0 / 0.6);
+  background: var(--metal);
+  box-shadow: var(--metal-edge);
 }
 .metal-knob {
-  background: linear-gradient(to bottom, #fbf4f5, #c9b3b8 55%, #a98d94);
-  box-shadow: 0 0 0 1px rgb(20 4 8 / 0.8), 0 1px 3px rgb(0 0 0 / 0.7);
+  background: var(--knob);
+  box-shadow: var(--knob-edge);
 }
 .metal-text {
-  background: linear-gradient(to bottom, #fff 12%, #e8c9cd 46%, #b98189 54%, #f0dcdf 92%);
+  background: var(--title);
   background-clip: text;
   color: transparent;
 }

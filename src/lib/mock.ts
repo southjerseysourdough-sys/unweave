@@ -251,6 +251,7 @@ export const mock: Backend = {
   onFilesOpened: async () => () => {},
   onClose: async () => () => {},
   quit: async () => {},
+  dressWindow: async () => {},
   loadSettings: async () => ({
     saved: JSON.parse(localStorage.getItem("unweave-mock") ?? "null"),
     save: async (value) => localStorage.setItem("unweave-mock", JSON.stringify(value)),

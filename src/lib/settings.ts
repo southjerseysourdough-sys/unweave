@@ -3,7 +3,11 @@ import { create } from "zustand";
 import { backend, type DeviceChoice, type ExportOptions, type Format, type Midi } from "./backend.ts";
 import type { Layout } from "./stems.ts";
 
+export const THEMES = ["oxblood", "steel", "midnight", "phosphor", "studio", "crust"] as const;
+export type Theme = (typeof THEMES)[number];
+
 export type Settings = {
+  theme: Theme;
   layout: Layout;
   format: Format;
   exactSum: boolean;
@@ -20,6 +24,7 @@ export type Settings = {
 };
 
 export const DEFAULTS: Settings = {
+  theme: "oxblood",
   layout: "six",
   format: "wav24",
   exactSum: false,
@@ -45,6 +50,7 @@ export function clean(from: unknown): Settings {
   const flag = (v: unknown) => typeof v === "boolean";
   const text = (v: unknown) => typeof v === "string" && v !== "";
   return {
+    theme: pick("theme", oneOf(...THEMES)),
     layout: pick("layout", oneOf("two", "four", "six")),
     format: pick("format", oneOf("wav16", "wav24", "wav32", "flac")),
     exactSum: pick("exactSum", flag),

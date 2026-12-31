@@ -44,6 +44,12 @@ failed, `&clip` makes saving ask about clipping, and `&builtin` pretends the mod
 Copy `src/locales/en.json` to its code, such as `es.json`, and translate the values. Keep the `{names}` in braces. The app finds
 the file by itself, and `npm test` tells you if something doesn't match. Anything you leave out shows in English.
 
+### Add a theme
+
+Copy a block in `src/themes.css` and change its colors. Then add its name to `THEMES` in `src/lib/settings.ts` and to
+`src/locales/en.json`, and to `LIGHT` in `src/lib/themes.ts` if it's a light one. It shows up in Settings by itself, and `npm test`
+tells you if a color is missing or too faint to read.
+
 ### Add an export format
 
 Copy `crates/unweave-core/src/export/format/flac.rs`, then add it to the list in `export/format.rs`. The tests in

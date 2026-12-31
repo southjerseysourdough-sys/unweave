@@ -75,6 +75,7 @@ export function Stage({ dragging }: { dragging: boolean }) {
   const song = useSelected();
   const model = useSongs((s) => s.model);
   const layout = useSettings((s) => s.layout);
+  const theme = useSettings((s) => s.theme);
   const view = useTimeline((s) => s.view);
   const loaded = usePlayer((s) => s.song);
   const still = useReducedMotion() ?? false;
@@ -149,6 +150,7 @@ export function Stage({ dragging }: { dragging: boolean }) {
               still={still}
               tail={song ? (showLanes ? 0 : 0.35) : dragging ? 1 : 0.8}
               targets={targets}
+              theme={theme}
               vanish={showLanes}
             />
           </motion.div>
