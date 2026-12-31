@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef } from "react";
+import { useSettings } from "@/lib/settings";
 import type { View } from "@/lib/view";
 
 type Props = {
@@ -18,7 +19,8 @@ type Props = {
  */
 export const Wave = memo(function Wave({ peaks, perSecond, view, color, dim, gain, drawn }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn stands for the peaks' content
+  const theme = useSettings((s) => s.theme);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn stands for the peaks' content, and theme for the color's
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
@@ -54,6 +56,6 @@ export const Wave = memo(function Wave({ peaks, perSecond, view, color, dim, gai
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [peaks, perSecond, view, color, dim, gain, drawn]);
+  }, [peaks, perSecond, view, color, dim, gain, drawn, theme]);
   return <canvas className="block h-full w-full" ref={ref} />;
 });

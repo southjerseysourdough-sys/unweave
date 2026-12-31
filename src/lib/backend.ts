@@ -165,6 +165,10 @@ const native = {
   onClose: (handler: (stay: () => void) => void) =>
     getCurrentWindow().onCloseRequested((event) => handler(() => event.preventDefault())),
   quit: () => getCurrentWindow().destroy(),
+  dressWindow: async (dark: boolean, background: string) => {
+    await getCurrentWindow().setTheme(dark ? "dark" : "light");
+    await getCurrentWindow().setBackgroundColor(background as `#${string}`);
+  },
   loadSettings: async (): Promise<{ saved: unknown; save: (value: unknown) => Promise<void> }> => {
     const store = await load("settings.json", { autoSave: 200, defaults: {} });
     return { saved: await store.get("settings"), save: (value) => store.set("settings", value) };

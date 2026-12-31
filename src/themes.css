@@ -1,0 +1,254 @@
+/* Every theme's colors and materials, and nothing else. CONTRIBUTING.md says how to add one,
+   and src/lib/themes.test.ts checks that it's complete and can be read.
+
+   A block colors whatever carries its `data-theme`, not just the page. That's how the picker in
+   Settings shows a small, real piece of each one. */
+
+/* Oxblood: red metal, dark enough for the threads to be the brightest thing in the window. */
+:root,
+[data-theme="oxblood"] {
+  color-scheme: dark;
+  --background: #110506;
+  --card: #1e090c;
+  --popover: #290f13;
+  --muted: #311217;
+  --track: #0c0405;
+  --secondary: #48161d;
+  --accent: #571c24;
+  --border: #532229;
+  /* Edges of controls need 3:1 against the panels behind them. */
+  --input: #a8686f;
+
+  /* Bare steel, with the red of the room in it. */
+  --foreground: #f1ecee;
+  --bright: #ffffff;
+  --muted-foreground: #c6a7aa;
+
+  --primary: #e5616c;
+  --primary-foreground: #ffffff;
+  --ring: #ffffff;
+  --destructive: #ff9a94;
+  --warning: #f7dc4f;
+
+  /* One thread for each stem. A name and an icon always go with it. */
+  --vocals: #ff9a4a;
+  --drums: #f3e353;
+  --bass: #6c9dff;
+  --guitar: #56d08c;
+  --piano: #5fd4ee;
+  --other: #dc97ff;
+  --instrumental: #ddd4d8;
+  /* How bright the back of the cord is. In a light room its shadows are softer. */
+  --shade: 0.1;
+
+  /* The bars, what you press, the slider's thumb, and the big words. */
+  --plate:
+    linear-gradient(to bottom, rgb(255 190 198 / 0.16), transparent 1px),
+    linear-gradient(98deg, #30080d, #6a1620 22%, #360a10 48%, #5e131c 74%, #30080d);
+  --grain: 0.15;
+  --metal:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(to bottom, #cc4551, #b8343f 48%, #a52b37 52%, #8c212c);
+  --metal-edge: inset 0 1px 0 rgb(255 205 205 / 0.5), inset 0 -1px 0 rgb(40 0 6 / 0.55), 0 1px 2px rgb(0 0 0 / 0.6);
+  --knob: linear-gradient(to bottom, #fbf4f5, #c9b3b8 55%, #a98d94);
+  --knob-edge: 0 0 0 1px rgb(20 4 8 / 0.8), 0 1px 3px rgb(0 0 0 / 0.7);
+  --title: linear-gradient(to bottom, #fff 12%, #e8c9cd 46%, #b98189 54%, #f0dcdf 92%);
+}
+
+/* Steel: Unreel's black and brushed metal. */
+[data-theme="steel"] {
+  color-scheme: dark;
+  --background: #08090a;
+  --card: #101214;
+  --popover: #191c1f;
+  --muted: #1e2124;
+  --track: #050607;
+  --secondary: #2a2f34;
+  --accent: #343a40;
+  --border: #31373d;
+  --input: #78818a;
+  --foreground: #e9ecef;
+  --bright: #ffffff;
+  --muted-foreground: #a3aab2;
+  --primary: #d3d8dd;
+  --primary-foreground: #0b0c0e;
+  --ring: #f1f4f6;
+  --destructive: #ff8a80;
+  --warning: #f7dc4f;
+  --vocals: #ff9a4a;
+  --drums: #f3e353;
+  --bass: #6c9dff;
+  --guitar: #56d08c;
+  --piano: #5fd4ee;
+  --other: #dc97ff;
+  --instrumental: #d5dadf;
+  --shade: 0.1;
+  --plate:
+    linear-gradient(to bottom, rgb(225 235 245 / 0.16), transparent 1px),
+    linear-gradient(98deg, #131619, #30363c 22%, #171a1e 48%, #2a3036 74%, #131619);
+  --grain: 0.15;
+  --metal:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(to bottom, #eef1f4, #ccd2d8 48%, #bac1c8 52%, #a0a8b0);
+  --metal-edge: inset 0 1px 0 rgb(255 255 255 / 0.8), inset 0 -1px 0 rgb(0 0 0 / 0.35), 0 1px 2px rgb(0 0 0 / 0.6);
+  --knob: linear-gradient(to bottom, #fafbfc, #bcc3ca 55%, #949ca5);
+  --knob-edge: 0 0 0 1px rgb(0 0 0 / 0.8), 0 1px 3px rgb(0 0 0 / 0.7);
+  --title: linear-gradient(to bottom, #fff 12%, #d3d9df 46%, #8d969f 54%, #e2e6ea 92%);
+}
+
+/* Midnight: flat navy and one sharp lime light. After Refero's notes on Linear. */
+[data-theme="midnight"] {
+  color-scheme: dark;
+  --background: #070a16;
+  --card: #0c1122;
+  --popover: #121930;
+  --muted: #182039;
+  --track: #04060f;
+  --secondary: #1d2747;
+  --accent: #27335a;
+  --border: #263154;
+  --input: #6b7aa8;
+  --foreground: #eaeefb;
+  --bright: #ffffff;
+  --muted-foreground: #a0abcb;
+  --primary: #e4f222;
+  --primary-foreground: #12150a;
+  --ring: #ffffff;
+  --destructive: #ff8f8f;
+  --warning: #ffc247;
+  --vocals: #ff9a4a;
+  --drums: #f3e353;
+  --bass: #6c9dff;
+  --guitar: #56d08c;
+  --piano: #5fd4ee;
+  --other: #dc97ff;
+  --instrumental: #ccd5ee;
+  --shade: 0.1;
+  --plate: linear-gradient(to bottom, #101730, #0c1225);
+  --grain: 0;
+  --metal: linear-gradient(to bottom, #e9f63c, #dcea1c);
+  --metal-edge: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 0 18px rgb(228 242 34 / 0.12);
+  --knob: #f3f6ff;
+  --knob-edge: 0 0 0 1px rgb(4 6 15 / 0.8), 0 1px 3px rgb(0 0 0 / 0.6);
+  --title: linear-gradient(to bottom, #fff 20%, #b3c0ea);
+}
+
+/* Phosphor: a rack at night with one green light on. After Refero's notes on Oxide. */
+[data-theme="phosphor"] {
+  color-scheme: dark;
+  --background: #060f0d;
+  --card: #0a1714;
+  --popover: #0f201c;
+  --muted: #132923;
+  --track: #030a08;
+  --secondary: #0f352d;
+  --accent: #14463b;
+  --border: #1d4238;
+  --input: #5d877b;
+  --foreground: #e0ece8;
+  --bright: #ffffff;
+  --muted-foreground: #93b0a7;
+  --primary: #00d892;
+  --primary-foreground: #001d15;
+  --ring: #c9ffec;
+  --destructive: #ff8ba3;
+  --warning: #f5d365;
+  --vocals: #ff9a4a;
+  --drums: #f3e353;
+  --bass: #6c9dff;
+  --guitar: #8ee05a;
+  --piano: #5fd4ee;
+  --other: #dc97ff;
+  --instrumental: #cfe0da;
+  --shade: 0.1;
+  --plate: linear-gradient(to bottom, #0b2a23, #08201b);
+  --grain: 0;
+  --metal: linear-gradient(to bottom, #12e3a0, #00c987);
+  --metal-edge: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px rgb(0 216 146 / 0.16);
+  --knob: #dcfff3;
+  --knob-edge: 0 0 0 1px rgb(0 20 14 / 0.8), 0 0 8px rgb(0 216 146 / 0.35);
+  --title: linear-gradient(to bottom, #f2fffb 20%, #6fdcb8);
+}
+
+/* Studio: pale hardware under even light. After Refero's notes on teenage engineering. */
+[data-theme="studio"] {
+  color-scheme: light;
+  --background: #eceeed;
+  --card: #f6f8f7;
+  --popover: #ffffff;
+  --muted: #e6e9e7;
+  --track: #fbfcfb;
+  --secondary: #dde1df;
+  --accent: #d0d5d2;
+  --border: #c9cecb;
+  --input: #747b77;
+  --foreground: #0f0e12;
+  --bright: #34323b;
+  --muted-foreground: #535956;
+  --primary: #c9400a;
+  --primary-foreground: #ffffff;
+  --ring: #0f0e12;
+  --destructive: #b3202c;
+  --warning: #855700;
+  --vocals: #cf4a08;
+  --drums: #8a6900;
+  --bass: #2458d8;
+  --guitar: #177a45;
+  --piano: #077791;
+  --other: #9032c2;
+  --instrumental: #5b5862;
+  --shade: 0.5;
+  --plate: linear-gradient(to bottom, #fdfefd, #e3e7e5);
+  --grain: 0;
+  --metal: linear-gradient(to bottom, #cf440c, #bb3907);
+  --metal-edge: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(15 14 18 / 0.25);
+  --knob: linear-gradient(to bottom, #ffffff, #e2e6e4);
+  --knob-edge: 0 0 0 1px rgb(15 14 18 / 0.45), 0 1px 3px rgb(15 14 18 / 0.3);
+  --title: linear-gradient(to bottom, #0f0e12, #3a3842);
+}
+
+/* Crust: warm paper and baked brown. After Refero's notes on Steep. */
+[data-theme="crust"] {
+  color-scheme: light;
+  --background: #f6ebdc;
+  --card: #fcf4e8;
+  --popover: #fffaf2;
+  --muted: #f2e3d0;
+  --track: #fffbf4;
+  --secondary: #ecd6bd;
+  --accent: #e2c6a7;
+  --border: #dcc3a7;
+  --input: #917055;
+  --foreground: #2c170e;
+  --bright: #5d2a1a;
+  --muted-foreground: #6e4f3d;
+  --primary: #96421f;
+  --primary-foreground: #fff8ee;
+  --ring: #2c170e;
+  --destructive: #a9221f;
+  --warning: #7e5000;
+  --vocals: #c24707;
+  --drums: #866400;
+  --bass: #2f55c4;
+  --guitar: #3a7432;
+  --piano: #0b7384;
+  --other: #8c35a8;
+  --instrumental: #67503f;
+  --shade: 0.5;
+  --plate: linear-gradient(to bottom, #fbe6d2, #f0d2b4);
+  --grain: 0;
+  --metal: linear-gradient(to bottom, #a54c26, #84371a);
+  --metal-edge: inset 0 1px 0 rgb(255 226 196 / 0.45), 0 1px 2px rgb(70 30 10 / 0.35);
+  --knob: linear-gradient(to bottom, #fffaf2, #ecd3b6);
+  --knob-edge: 0 0 0 1px rgb(93 42 26 / 0.55), 0 1px 3px rgb(93 42 26 / 0.35);
+  --title: linear-gradient(to bottom, #2c170e, #7a3a20);
+}
+
+/* The same in every theme, and worked out again for each. */
+:root,
+[data-theme] {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+}

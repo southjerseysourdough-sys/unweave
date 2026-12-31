@@ -5,12 +5,14 @@ import WaveSurfer from "wavesurfer.js";
 import RegionsPlugin, { type Region } from "wavesurfer.js/plugins/regions";
 import { t } from "@/lib/i18n";
 import { onBeats, onPosition, SLIP, setLoop, usePlayer } from "@/lib/player";
+import { useSettings } from "@/lib/settings";
 import { goTo, isRunning, type Song } from "@/lib/songs";
 import { useTimeline } from "@/lib/timeline";
 import { isZoomed } from "@/lib/view";
 import { LoopTag } from "./LoopTag";
 
-const REGION = "rgba(241, 236, 238, 0.13)";
+const tint = (percent: number) => `color-mix(in srgb, var(--foreground) ${percent}%, transparent)`;
+const REGION = tint(13);
 
 export function Overview({ song }: { song: Song }) {
   const box = useRef<HTMLDivElement>(null);
@@ -19,7 +21,9 @@ export function Overview({ song }: { song: Song }) {
   const view = useTimeline((s) => s.view);
   const shown = useRef<{ regions: ReturnType<typeof RegionsPlugin.create>; region: Region | null } | null>(null);
   const { waves, duration } = song;
+  const theme = useSettings((s) => s.theme);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another theme has another color to draw with
   useEffect(() => {
     if (!box.current || !waves || !duration) return;
     const regions = RegionsPlugin.create();
@@ -75,10 +79,10 @@ export function Overview({ song }: { song: Song }) {
       window.removeEventListener("pointerup", watch, true);
       surfer.destroy();
     };
-  }, [waves, duration]);
+  }, [waves, duration, theme]);
 
   // The loop can also change on the ruler, or from the keyboard.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new song has a new strip
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new song or theme has a new strip
   useEffect(() => {
     const known = shown.current;
     if (!known) return;
@@ -87,7 +91,7 @@ export function Overview({ song }: { song: Song }) {
       known.region = null;
     } else {
       const { region } = known;
-      const options = { start: loop.start, end: loop.end, color: loop.on ? REGION : "rgba(241, 236, 238, 0.04)" };
+      const options = { start: loop.start, end: loop.end, color: loop.on ? REGION : tint(4) };
       if (region) region.setOptions(options);
       else {
         // `region-created` fires inside this call, so it's told which one to expect.
@@ -95,7 +99,7 @@ export function Overview({ song }: { song: Song }) {
         known.region = added;
       }
     }
-  }, [loop, waves, duration]);
+  }, [loop, waves, duration, theme]);
 
   useEffect(
     () =>

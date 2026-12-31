@@ -44,7 +44,7 @@ function DeviceChip() {
 export function TopBar({ empty, onPanel }: { empty: boolean; onPanel: (panel: Panel) => void }) {
   return (
     <header className="relative z-20 flex h-12 shrink-0 items-center gap-2 border-b plate pr-3 pl-4">
-      <NoiseTexture className="opacity-15" frequency="0.002 0.9" octaves={2} slope={0.5} />
+      <NoiseTexture className="opacity-(--grain)" frequency="0.002 0.9" octaves={2} slope={0.5} />
       <Logo className="relative h-[22px]" />
       <h1 className="metal-text relative pr-0.5 pb-px font-display text-[20px] leading-none font-bold tracking-[-0.03em]">Unweave</h1>
       <div className="relative ml-auto flex items-center gap-1">
